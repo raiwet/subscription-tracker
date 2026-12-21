@@ -116,7 +116,8 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 .stats.big dd { font-size: 1.35rem !important; }
 #view-main > .stats { margin-top: 0; }
 #view-main > .row { margin: 1.2rem 0 0.2rem; }
-.check { display: flex; align-items: center; gap: 0.6rem; font-weight: 400 !important; cursor: pointer; }
+.tool label.check { display: flex; align-items: center; gap: 0.7rem; margin: 1.4rem 0 0.4rem; font-weight: 400; cursor: pointer; }
+.check a { color: inherit; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
 .check input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--brand); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .under { margin: 0.4rem 0 0 !important; font-size: 0.9rem; }
@@ -171,3 +172,4 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 #cat-status.error { color: var(--brand); font-weight: 600; }
 #cat-form .bad { border-color: var(--brand); border-width: 3px; }
 @media (max-width: 600px) { .tool input[type="date"] { padding: 0 0.6rem 0 0.8rem; } }
+#sub-form > fieldset { margin-top: 1rem; }
