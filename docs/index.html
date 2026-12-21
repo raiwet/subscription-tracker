@@ -101,12 +101,25 @@
 						<div><label for="anchor">Next renewal</label><input id="anchor" type="date"></div>
 						<div><label for="ends">Ends on <span class="muted">(optional)</span></label><input id="ends" type="date"></div>
 					</div>
-					<div><label for="category">Category</label><select id="category"></select></div>
+					<div><label for="category">Category</label><div class="cat-row"><select id="category"></select><button type="button" class="new-cat" id="new-cat" aria-label="New category">+ New</button></div></div>
 					<label class="check"><input type="checkbox" id="to-spending" checked><span>Add each renewal to the Spending Tracker</span></label>
 					<div><label for="notes">Notes <span class="muted">(optional)</span></label><textarea id="notes" rows="2" maxlength="400"></textarea></div>
 					<p class="muted" id="sub-status" role="status"></p>
 					<div class="row"><button class="main" id="sub-go">Add</button><button type="button" id="delete" hidden>Delete</button></div>
 					<datalist id="companies"></datalist>
+				</form>
+			</dialog>
+
+			<!-- ── A new category ──────────────────── -->
+			<dialog id="cat-dialog" aria-labelledby="cat-title">
+				<div class="dialog-head"><h2 id="cat-title">New category</h2><button type="button" data-close>Cancel</button></div>
+				<form class="dialog-body" id="cat-form" novalidate>
+					<div class="cat-fields">
+						<div><label for="cat-emoji">Emoji</label><input id="cat-emoji" type="text" autocomplete="off" maxlength="16" placeholder="🏷️"></div>
+						<div><label for="cat-name">Name</label><input id="cat-name" type="text" autocomplete="off" maxlength="30"></div>
+					</div>
+					<p class="muted" id="cat-status" role="status">It's added to the Spending Tracker's categories too.</p>
+					<div class="row"><button class="main" id="cat-go">Add</button></div>
 				</form>
 			</dialog>
 
@@ -127,7 +140,7 @@
 					</section>
 					<section class="part">
 					<h3>Categories</h3>
-					<p class="muted">Subscriptions use the Spending Tracker's categories, so renewals land in the right one. Add or change them in the <a href="/spending-tracker/">Spending Tracker</a>'s Settings.</p>
+					<p class="muted">Subscriptions use the Spending Tracker's categories, so renewals land in the right one. Add one with <b>+ New</b> beside Category when you add or edit a subscription. Rename or remove them in the <a href="/spending-tracker/">Spending Tracker</a>'s Settings.</p>
 					</section>
 					<section class="part">
 					<h3>Backup</h3>
@@ -150,6 +163,10 @@
 						<li>Tap <b>Add</b>. Tap the pencil beside a subscription to change it, cancel it or delete it.</li>
 					</ol>
 					<p>The list is in order of what renews next. The totals at the top are in Canadian dollars, with yearly ones counted as a twelfth each month.</p>
+					</section>
+					<section class="part">
+					<h3>Categories</h3>
+					<p>Categories are shared with the Spending Tracker. Tap <b>+ New</b> beside Category to add one, with an emoji; it shows up in the Spending Tracker too. Rename or remove them there.</p>
 					</section>
 					<section class="part">
 					<h3>Cancelling</h3>

@@ -39,6 +39,7 @@
 	function toSheet(op) {
 		if (op.type === 'save') return D.subs[op.id] && { action: 'save', table: SUB.TABLE, headers: headers(SUB.COLUMNS), formats: formats(SUB.COLUMNS), rows: [SUB.row(D.subs[op.id])] };
 		if (op.type === 'delete') return { action: 'delete', table: SUB.TABLE, id: 'Subscription ID', ids: [op.id] };
+		if (op.type === 'categories') return { action: 'replace', table: S.CATEGORIES, headers: S.CATEGORY_COLUMNS.map(c => c[0]), formats: S.CATEGORY_COLUMNS.map(c => c[1]), rows: D.categories.map(c => [c.emoji, c.name]) };
 	}
 
 	// Tells apart being offline from the Sheet not answering (a wrong address, or not shared with Anyone)
@@ -65,7 +66,7 @@
 			}
 			D.subs = fresh;
 			const list = S.categoriesFrom(answer.tables[S.CATEGORIES]);
-			if (list.length) D.categories = list;
+			if (list.length && !D.queue.some(op => op.type === 'categories')) D.categories = list;
 			D.lastSync = Date.now();
 			keep();
 			render();
@@ -207,8 +208,13 @@
 	let editing = null, upload = '';
 	function fillSelects() {
 		$('currency').replaceChildren(...SUB.CURRENCIES.map(c => el('option', { value: c, textContent: c })));
+		fillCategories();
+	}
+	function fillCategories(pick) {
+		const was = pick || $('category').value;
 		const list = categories();
 		$('category').replaceChildren(...list.map(c => el('option', { value: c.name, textContent: `${c.emoji} ${c.name}` })));
+		if (was && list.some(c => c.name === was)) $('category').value = was;
 	}
 	function cycleOf(s) {
 		if (s.every === 1 && s.unit !== 'day') return s.unit;
@@ -363,6 +369,51 @@
 			sync();
 			say(`${s.service} is back.`);
 		});
+	});
+
+	// ── A new category ───────────────────────────
+	// Added to the list both tools share: in the Sheet, and in the Spending Tracker on this device
+
+	$('new-cat').addEventListener('click', () => {
+		$('cat-emoji').value = '';
+		$('cat-name').value = '';
+		catProblem('');
+		$('cat-dialog').showModal();
+		$('cat-emoji').focus();
+	});
+	function catProblem(text, box) {
+		$('cat-status').textContent = text || 'It\u2019s added to the Spending Tracker\u2019s categories too.';
+		$('cat-status').classList.toggle('error', !!text);
+		document.querySelectorAll('#cat-form .bad').forEach(b => b.classList.remove('bad'));
+		if (box) { box.classList.add('bad'); box.focus(); }
+	}
+	$('cat-emoji').addEventListener('input', () => { if ($('cat-emoji').classList.contains('bad')) catProblem(''); });
+	$('cat-form').addEventListener('submit', e => {
+		e.preventDefault();
+		const emoji = $('cat-emoji').value.trim(), name = $('cat-name').value.trim().replace(/\s+/g, ' ');
+		if (!S.oneEmoji(emoji)) return catProblem('Pick one emoji, like 📺 or 🎵. On a phone, the emoji key is on the keyboard.', $('cat-emoji'));
+		if (!name) return catProblem('Give it a name.', $('cat-name'));
+		const list = categories();
+		const same = list.find(c => c.name.toLowerCase() === name.toLowerCase());
+		if (!same) {
+			D.categories = list.concat({ emoji, name });
+			queue({ type: 'categories', id: 'categories' });
+			// The Spending Tracker on this device gets it straight away, and sends it on if it syncs
+			try {
+				const sp = JSON.parse(localStorage.getItem('spending-tracker')) || {};
+				{
+					sp.categories = sp.categories || S.STARTERS.slice();
+					if (!sp.categories.some(c => c.name.toLowerCase() === name.toLowerCase())) sp.categories.push({ emoji, name });
+					if (!connected()) { sp.queue = (sp.queue || []).filter(o => o.type !== 'categories'); sp.queue.push({ type: 'categories' }); }
+					localStorage.setItem('spending-tracker', JSON.stringify(sp));
+				}
+			} catch (err) {}
+			sync();
+		}
+		const pick = same ? same.name : name;
+		$('cat-dialog').close();
+		fillCategories(pick);
+		say(same ? `${same.emoji} ${same.name} is already a category, so it's picked.` : `Added ${emoji} ${name}.`);
 	});
 
 	// ── A bubble above Settings until a Sheet is connected ──

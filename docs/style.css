@@ -161,3 +161,13 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 .side h2 { margin-top: 2rem; }
 @media (min-width: 960px) { .side h2 { margin-top: 0; } }
 @media (max-width: 600px) { .pair.stack-phone { grid-template-columns: 1fr; } }
+
+/* Category: the list, with + New beside it */
+.cat-row { display: flex; gap: 0.5rem; }
+.cat-row select { flex: 1; min-width: 0; }
+.tool .cat-row .new-cat { flex: none; min-height: 48px; padding: 0 1rem; border: 2px dashed var(--brand); background: none; font-weight: 500; }
+.cat-fields { display: grid; grid-template-columns: 6rem 1fr; gap: 1rem; }
+.tool #cat-emoji { text-align: center; font-size: 1.3rem; }
+#cat-status.error { color: var(--brand); font-weight: 600; }
+#cat-form .bad { border-color: var(--brand); border-width: 3px; }
+@media (max-width: 600px) { .tool input[type="date"] { padding: 0 0.6rem 0 0.8rem; } }
