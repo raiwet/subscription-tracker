@@ -189,7 +189,7 @@
 
 		const out = [];
 		if (live.length) out.push(el('div', { className: 'list-head' }, el('h2', { textContent: 'Coming up' })), ...live.map(subRow));
-		$('list').replaceChildren(...(out.length ? out : [el('p', { className: 'muted', textContent: gone.length ? 'Nothing active. Archived ones are under Archived.' : 'No subscriptions yet. Tap Add a subscription to start.' })]));
+		$('list').replaceChildren(...(out.length ? out : [el('p', { className: 'muted', textContent: gone.length ? 'Nothing active. Archived ones are under Archive.' : 'No subscriptions yet. Tap Add a subscription to start.' })]));
 		gone.sort((a, b) => (b.ends || '9').localeCompare(a.ends || '9'));
 		$('archived-list').replaceChildren(...(gone.length ? gone.map(subRow) : [el('p', { className: 'muted', textContent: 'Nothing archived.' })]));
 		if (view() === 'calendar') renderCal();
