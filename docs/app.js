@@ -14,6 +14,7 @@
 	try { D = JSON.parse(localStorage.getItem(SUB.STORE)); } catch (e) {}
 	D = Object.assign({ subs: {}, categories: [], queue: [], lastSync: 0 }, D || {});
 	D.settings = Object.assign({ url: '', key: '' }, D.settings || {});
+	for (const s of Object.values(D.subs)) SUB.tidy(s);
 	const keep = () => { try { localStorage.setItem(SUB.STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
 
 	// The Spending Tracker on this device, for its categories and its Sheet
@@ -146,9 +147,9 @@
 		const pencil = el('button', { type: 'button', className: 'icon-btn', innerHTML: PENCIL });
 		pencil.setAttribute('aria-label', `Edit ${s.service}`);
 		pencil.addEventListener('click', () => openSub(s.id));
-		const over = SUB.ended(s), nxt = SUB.next(s);
+		const over = SUB.gone(s), nxt = over ? '' : SUB.next(s);
 		const about = [s.company && s.company !== s.service ? s.company : '', s.category ? `${emojiOf(s.category)} ${s.category}` : '', SUB.cycleName(s)].filter(Boolean).join(' · ');
-		const price = el('span', { className: 'amt', textContent: SUB.money(s.amount, s.currency) });
+		const price = el('span', { className: 'amt', textContent: SUB.money(over ? SUB.nowPrice(s) : SUB.payment(s, nxt || today()).amount, s.currency) });
 		const inCad = s.currency === 'CAD' ? null : SUB.cadNow(s);
 		const soon = nxt && (new Date(nxt + 'T12:00') - new Date(today() + 'T12:00')) / 864e5 < 3;
 		return el('div', { className: 'sub' + (over ? ' is-ended' : '') },
@@ -156,21 +157,30 @@
 			el('div', {}, el('b', { textContent: s.service }), el('span', { className: 'muted', textContent: about })),
 			el('div', { className: 'when' }, price,
 				...(inCad ? [el('span', { className: 'muted', textContent: `≈ ${cad(inCad)}` })] : []),
-				el('span', { className: 'muted' + (soon ? ' soon' : ''), textContent: over ? `Ended ${niceDate(s.ends)}` : nxt ? whenText(nxt) : '' })),
+				el('span', { className: 'muted' + (soon ? ' soon' : ''), textContent: over ? (s.ends ? `${s.archived ? 'Archived' : 'Ended'} ${niceDate(s.ends)}` : 'Archived') : nxt ? whenText(nxt) : '' }),
+				...(!over && s.ends ? [el('span', { className: 'muted', textContent: `Ends ${niceDate(s.ends)}` })] : []),
+				...(over ? [el('span', { className: 'muted', textContent: paidText(s) })] : [])),
 			pencil);
 	}
 
+	// What an archived one cost in all
+	function paidText(s) {
+		const list = SUB.payments(s, '', s.ends && s.ends < today() ? s.ends : today()).filter(p => !p.skip);
+		if (!list.length) return 'No payments';
+		return `${SUB.money(list.reduce((t, p) => t + p.amount, 0), s.currency)} over ${list.length === 1 ? '1 payment' : `${list.length} payments`}`;
+	}
+
 	function render() {
-		const all = Object.values(D.subs), live = all.filter(s => !SUB.ended(s)), gone = all.filter(s => SUB.ended(s));
+		const all = Object.values(D.subs), live = all.filter(s => !SUB.gone(s)), gone = all.filter(s => SUB.gone(s));
 		live.sort((a, b) => SUB.next(a).localeCompare(SUB.next(b)) || S.alpha(a.service, b.service));
-		gone.sort((a, b) => b.ends.localeCompare(a.ends));
 
 		// Totals in Canadian dollars; ones still waiting on an exchange rate are left out until it's in
-		const monthly = s => SUB.perMonth(s) * (SUB.cadNow(s) / s.amount || 0);
+		const toCad = s => s.currency === 'CAD' ? 1 : s.cad !== '' ? s.cad / SUB.nowPrice(s) : SUB.lastRate(s.currency);
+		const monthly = s => SUB.perMonth(s) * (toCad(s) || 0);
 		const month = live.reduce((t, s) => t + monthly(s), 0);
 		const t = today(), in30 = SUB.addDays(t, 30);
 		let soon = 0;
-		for (const s of live) soon += SUB.renewals(s, SUB.addDays(t, -1), in30).length * SUB.cadNow(s);
+		for (const s of live) for (const p of SUB.payments(s, t, in30)) soon += SUB.cadNow(s, p.date);
 		const stat = (label, value, note) => el('div', {}, el('dt', { textContent: label }), el('dd', { textContent: value }), ...(note ? [el('span', { className: 'muted', textContent: note })] : []));
 		$('glance').replaceChildren(
 			stat('Each month', cad(month), live.length === 1 ? '1 subscription' : `${live.length} subscriptions`),
@@ -179,8 +189,10 @@
 
 		const out = [];
 		if (live.length) out.push(el('div', { className: 'list-head' }, el('h2', { textContent: 'Coming up' })), ...live.map(subRow));
-		if (gone.length) out.push(el('div', { className: 'list-head' }, el('h2', { textContent: 'Ended' })), ...gone.map(subRow));
-		$('list').replaceChildren(...(out.length ? out : [el('p', { className: 'muted', textContent: 'No subscriptions yet. Tap Add a subscription to start.' })]));
+		$('list').replaceChildren(...(out.length ? out : [el('p', { className: 'muted', textContent: gone.length ? 'Nothing active. Archived ones are under Archived.' : 'No subscriptions yet. Tap Add a subscription to start.' })]));
+		gone.sort((a, b) => (b.ends || '9').localeCompare(a.ends || '9'));
+		$('archived-list').replaceChildren(...(gone.length ? gone.map(subRow) : [el('p', { className: 'muted', textContent: 'Nothing archived.' })]));
+		if (view() === 'calendar') renderCal();
 
 		// Where it goes, each month
 		const byCat = {};
@@ -202,6 +214,153 @@
 		for (const c of used) { try { await SUB.rate(c); got = true; } catch (e) {} }
 		if (got) render();
 	}
+
+	// ── Views ────────────────────────────────────
+
+	const view = () => document.querySelector('[name=view]:checked').value;
+	function showView() {
+		for (const v of ['list', 'calendar', 'archived']) $('view-' + v).hidden = view() !== v;
+		if (view() === 'calendar') renderCal();
+	}
+	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', showView));
+
+	// ── Calendar ─────────────────────────────────
+	// A month at a time: what renews each day. Past days show what was paid, archived ones included.
+
+	let calMonth = today().slice(0, 7), calPicked = '';
+	const monthName = m => new Date(m + '-15T12:00').toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
+	function dayPayments(from, to) {
+		const byDay = {};
+		for (const s of Object.values(D.subs)) {
+			const upTo = SUB.gone(s) ? (s.ends && s.ends < to ? s.ends : (s.archived ? today() : to)) : to;
+			for (const p of SUB.payments(s, from, upTo)) (byDay[p.date] = byDay[p.date] || []).push({ s, p });
+		}
+		for (const d in byDay) byDay[d].sort((a, b) => S.alpha(a.s.service, b.s.service));
+		return byDay;
+	}
+	function renderCal() {
+		const [y, m] = calMonth.split('-').map(Number), days = new Date(y, m, 0).getDate(), lead = new Date(y, m - 1, 1).getDay();
+		const from = `${calMonth}-01`, to = `${calMonth}-${String(days).padStart(2, '0')}`;
+		const byDay = dayPayments(from, to);
+		let total = 0;
+		const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => el('span', { className: 'dow', textContent: d }));
+		for (let i = 0; i < lead; i++) cells.push(el('span', { className: 'day out' }));
+		for (let n = 1; n <= days; n++) {
+			const d = `${calMonth}-${String(n).padStart(2, '0')}`, list = byDay[d] || [];
+			for (const { s, p } of list) total += SUB.cadNow(s, p.date);
+			const logos = el('span', { className: 'logos' }, ...list.slice(0, 3).map(({ s }) => logo(s)), ...(list.length > 3 ? [el('span', { className: 'more', textContent: `+${list.length - 3}` })] : []));
+			const each = el('span', { className: 'each' }, ...list.slice(0, 3).map(({ s, p }) => el('span', { className: p.skip ? 'skip' : '' }, logo(s), SUB.money(p.amount, s.currency))),
+				...(list.length > 3 ? [el('span', { className: 'more', textContent: `+${list.length - 3} more` })] : []));
+			const b = el('button', { type: 'button', className: 'day' + (d === today() ? ' today' : '') + (d < today() ? ' past' : '') + (d === calPicked ? ' picked' : '') },
+				el('span', { className: 'n', textContent: n }), logos, each);
+			b.setAttribute('aria-label', `${niceDate(d)}: ${list.length ? list.map(({ s, p }) => `${s.service} ${SUB.money(p.amount, s.currency)}`).join(', ') : 'nothing'}`);
+			b.addEventListener('click', () => { calPicked = d; renderCal(); });
+			cells.push(b);
+		}
+		$('cal').replaceChildren(...cells);
+		$('cal-title').textContent = monthName(calMonth);
+		$('cal-total').textContent = cad(total);
+		$('cal-total').title = 'In Canadian dollars';
+		// The day you tapped: its payments, each one editable
+		const list = calPicked.startsWith(calMonth) ? byDay[calPicked] || [] : [];
+		$('cal-day').replaceChildren(...(calPicked.startsWith(calMonth) ? [el('h2', { textContent: niceDate(calPicked) }),
+			...(list.length ? list.map(({ s, p }) => payRow(s, p, true)) : [el('p', { className: 'muted', textContent: 'Nothing renews this day.' })])] : []));
+	}
+	const shiftMonth = k => { const [y, m] = calMonth.split('-').map(Number), d = new Date(y, m - 1 + k, 15); calMonth = d.toLocaleDateString('en-CA').slice(0, 7); renderCal(); };
+	$('cal-prev').addEventListener('click', () => shiftMonth(-1));
+	$('cal-next').addEventListener('click', () => shiftMonth(1));
+
+	// ── Payments ─────────────────────────────────
+
+	// One payment: its date, amount (struck-through regular price if changed), and a pencil
+	function payRow(s, p, withName) {
+		const pencil = el('button', { type: 'button', className: 'icon-btn', innerHTML: PENCIL });
+		pencil.setAttribute('aria-label', `Change the ${niceDate(p.date)} payment${withName ? ' for ' + s.service : ''}`);
+		pencil.addEventListener('click', () => openPay(s.id, p.date));
+		const label = withName ? s.service : niceDate(p.date) + (p.date === today() ? ' (today)' : '');
+		const amt = el('span', { className: 'amt', textContent: p.skip ? 'Not charged' : SUB.money(p.amount, s.currency) });
+		if (!p.skip && p.amount !== p.regular) amt.append(el('span', { className: 'was', textContent: SUB.money(p.regular, s.currency) }));
+		return el('div', { className: 'pay' + (p.date > today() ? ' is-future' : '') + (p.skip ? ' is-skip' : '') },
+			...(withName ? [logo(s)] : []),
+			el('div', {}, el('b', { textContent: label }), ...(p.note || (p.cad !== '' && s.currency !== 'CAD') ? [el('span', { className: 'muted', textContent: [p.note, p.cad !== '' && s.currency !== 'CAD' ? `${cad(p.cad)} charged` : ''].filter(Boolean).join(' · ') })] : [])),
+			amt, pencil);
+	}
+
+	// The payments listed when editing: the most recent, and the next 3
+	let payAll = false;
+	function renderPayments(s) {
+		const upTo = SUB.gone(s) ? (s.ends && s.ends < today() ? s.ends : today()) : SUB.addDays(today(), 400);
+		let list = SUB.payments(s, '', upTo);
+		const past = list.filter(p => p.date <= today()), future = list.filter(p => p.date > today()).slice(0, 3);
+		const shownPast = payAll ? past : past.slice(-6);
+		list = future.reverse().concat(shownPast.reverse());
+		$('pay-box').hidden = !list.length;
+		$('pay-list').replaceChildren(...list.map(p => payRow(s, p)));
+		$('pay-more').hidden = payAll || past.length <= 6;
+		$('pay-more').textContent = `Show all ${past.length} past payments`;
+	}
+	$('pay-more').addEventListener('click', () => { payAll = true; if (D.subs[editing]) renderPayments(D.subs[editing]); });
+
+	let paying = null;  // { id, date }
+	function openPay(id, date) {
+		const s = D.subs[id];
+		if (!s) return;
+		paying = { id, date };
+		const p = SUB.payment(s, date);
+		$('pay-title').textContent = `${s.service}, ${niceDate(date)}`;
+		$('pay-about').textContent = `Regular price then: ${SUB.money(p.regular, s.currency)}.` + (date > today() ? ' This one is still to come.' : '');
+		$('pay-skip').checked = p.skip;
+		$('pay-amount-label').textContent = `Amount (${s.currency})`;
+		$('pay-amount').value = p.skip ? '' : p.amount.toFixed(2);
+		$('pay-amount').placeholder = p.regular.toFixed(2);
+		$('pay-cad-box').hidden = s.currency === 'CAD';
+		$('pay-cad').value = p.cad !== '' ? Number(p.cad).toFixed(2) : '';
+		const r = SUB.lastRate(s.currency);
+		$('pay-cad').placeholder = r && !p.skip ? (p.amount * r).toFixed(2) : '';
+		$('pay-note').value = p.note;
+		$('pay-reset').hidden = !p.edited;
+		payProblem('');
+		showPayFields();
+		$('pay-dialog').showModal();
+	}
+	function showPayFields() { $('pay-fields').hidden = $('pay-skip').checked; }
+	$('pay-skip').addEventListener('change', showPayFields);
+	function payProblem(text, box) {
+		$('pay-status').textContent = text;
+		$('pay-status').classList.toggle('error', !!text);
+		document.querySelectorAll('#pay-form .bad').forEach(b => b.classList.remove('bad'));
+		if (box) { box.classList.add('bad'); box.focus(); }
+	}
+	function payChanged(s, said) {
+		queue({ type: 'save', id: s.id });
+		$('pay-dialog').close();
+		render();
+		if (editing === s.id && $('sub-dialog').open) renderPayments(s);
+		say(said);
+		sync();
+	}
+	$('pay-form').addEventListener('submit', e => {
+		e.preventDefault();
+		const s = paying && D.subs[paying.id];
+		if (!s) return $('pay-dialog').close();
+		const regular = SUB.priceOn(s, paying.date), skip = $('pay-skip').checked;
+		const amount = S.num($('pay-amount').value), inCad = S.num($('pay-cad').value), note = $('pay-note').value.trim();
+		if (!skip && amount !== '' && amount < 0) return payProblem('Type an amount, or tick Not charged this time.', $('pay-amount'));
+		if (!skip && inCad !== '' && inCad < 0) return payProblem('Type the Canadian dollar charge, or leave it empty.', $('pay-cad'));
+		const edit = { amount: skip || amount === '' || S.cents(amount) === regular ? '' : S.cents(amount), cad: skip || inCad === '' || s.currency === 'CAD' ? '' : S.cents(inCad), skip, note };
+		const before = s.edits[paying.date];
+		if (!edit.skip && edit.amount === '' && edit.cad === '' && !edit.note) delete s.edits[paying.date];
+		else s.edits[paying.date] = edit;
+		if (JSON.stringify(before) === JSON.stringify(s.edits[paying.date])) return $('pay-dialog').close();
+		const p = SUB.payment(s, paying.date);
+		payChanged(s, p.skip ? `${niceDate(p.date)} marked as not charged.` : `${niceDate(p.date)} payment: ${SUB.money(p.amount, s.currency)}.`);
+	});
+	$('pay-reset').addEventListener('click', () => {
+		const s = paying && D.subs[paying.id];
+		if (!s) return;
+		delete s.edits[paying.date];
+		payChanged(s, `${niceDate(paying.date)} is back to the regular price.`);
+	});
 
 	// ── Adding and editing ───────────────────────
 
@@ -237,7 +396,13 @@
 		$('company').value = s ? s.company : '';
 		$('website').value = s ? s.website : '';
 		upload = s ? s.logo : '';
-		$('amount').value = s ? s.amount.toFixed(2) : '';
+		$('amount').value = s ? SUB.nowPrice(s).toFixed(2) : '';
+		$('price-from-box').hidden = true;
+		$('start').value = s ? s.start : '';
+		$('archive').hidden = !s;
+		$('archive').textContent = s && SUB.gone(s) ? 'Unarchive' : 'Archive';
+		payAll = false;
+		if (s) renderPayments(s); else $('pay-box').hidden = true;
 		$('currency').value = s ? s.currency : 'CAD';
 		$('cad').value = s && s.cad !== '' ? Number(s.cad).toFixed(2) : '';
 		const cyc = s ? cycleOf(s) : 'month';
@@ -319,6 +484,16 @@
 	$('currency').addEventListener('change', showCad);
 	$('amount').addEventListener('input', showCad);
 
+	// Changing the price of one you've paid before: ask when the new price starts
+	$('amount').addEventListener('input', () => {
+		const s = editing && D.subs[editing];
+		if (!s) return;
+		const amount = S.num($('amount').value), had = SUB.payments(s, '', today()).length;
+		const changed = amount !== '' && S.cents(amount) !== SUB.nowPrice(s);
+		if (changed && had && $('price-from-box').hidden) $('price-from').value = SUB.next(s) || today();
+		$('price-from-box').hidden = !(changed && had);
+	});
+
 	$('sub-form').addEventListener('submit', e => {
 		e.preventDefault();
 		const service = $('service').value.trim().replace(/\s+/g, ' '), amount = S.num($('amount').value);
@@ -335,15 +510,28 @@
 		if (ends && ends < anchor && !editing) return problemAt('The end date is before the next renewal.', $('ends'));
 		const old = editing && D.subs[editing];
 		const toSpending = $('to-spending').checked;
+		const start = $('start').value;
+		if (start && start > anchor) return problemAt('Started can\u2019t be after the next renewal.', $('start'));
+		// The price: a new starting price, or a change from a date with earlier payments kept as they were
+		let base = S.cents(amount), prices = old ? old.prices.slice() : [], cadNow = inCad === '' ? '' : S.cents(inCad);
+		if (old && S.cents(amount) !== SUB.nowPrice(old)) {
+			const from = $('price-from-box').hidden ? '' : $('price-from').value;
+			if (from && from > SUB.startOf(old)) {
+				base = old.amount;
+				prices = prices.filter(c => c.from < from).concat({ from, amount: S.cents(amount) });
+			} else prices = [];
+			if (old.cad !== '' && cadNow === old.cad) cadNow = '';  // the old Canadian dollar charge was for the old price
+		} else if (old) base = old.amount;
 		const s = {
 			id: editing || uuid(), service, company: $('company').value.trim().replace(/\s+/g, ' '), website: $('website').value.trim(),
-			category: $('category').value, amount: S.cents(amount), currency, cad: inCad === '' ? '' : S.cents(inCad), every, unit, anchor, ends,
+			category: $('category').value, amount: base, prices, edits: old ? old.edits : {}, currency, cad: cadNow, every, unit, anchor, ends,
+			start, archived: old ? old.archived && !!ends : false,
 			toSpending,
 			// Renewals go into spending from today on: from when it's added, or switched on
 			spendFrom: toSpending ? (old && old.toSpending && old.spendFrom ? old.spendFrom : SUB.addDays(today(), -1)) : '',
 			notes: $('notes').value.trim(), logo: upload, logged: old ? old.logged : new Date().toISOString(),
 		};
-		const same = old && Object.keys(s).every(k => String(s[k]) === String(old[k]) || (k === 'anchor' && SUB.next(old) === s.anchor));
+		const same = old && Object.keys(s).every(k => JSON.stringify(s[k]) === JSON.stringify(old[k]) || (k === 'anchor' && SUB.next(old) === s.anchor));
 		$('sub-dialog').close();
 		if (same) return;
 		D.subs[s.id] = s;
@@ -352,6 +540,27 @@
 		say(old ? `Saved ${service}.` : `Added ${service}. Next renewal ${niceDate(SUB.next(s) || anchor)}.`);
 		sync();
 		if (currency !== 'CAD') freshRates();
+	});
+
+	// Archive: payments up to today count as made, and nothing after. Unarchive starts it again.
+	$('archive').addEventListener('click', () => {
+		const s = D.subs[editing];
+		if (!s) return;
+		const before = { archived: s.archived, ends: s.ends };
+		const back = () => { Object.assign(s, before); queue({ type: 'save', id: s.id }); render(); sync(); };
+		if (SUB.gone(s)) {
+			s.archived = false;
+			if (s.ends && s.ends <= today()) s.ends = '';
+			say(`${s.service} is active again. Next renewal ${niceDate(SUB.next(s))}.`, () => { back(); say(`${s.service} is archived again.`); });
+		} else {
+			s.archived = true;
+			if (!s.ends || s.ends > today()) s.ends = today();
+			say(`Archived ${s.service}. Nothing renews after today.`, () => { back(); say(`${s.service} is back.`); });
+		}
+		queue({ type: 'save', id: s.id });
+		$('sub-dialog').close();
+		render();
+		sync();
 	});
 
 	$('delete').addEventListener('click', () => {

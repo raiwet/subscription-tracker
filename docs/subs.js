@@ -12,11 +12,13 @@ const SUB = (function () {
 		['Subscription ID', '@'], ['Service', '@'], ['Company', '@'], ['Website', '@'], ['Category', '@'],
 		['Amount', '0.00'], ['Currency', '@'], ['CAD amount', '0.00'], ['Every', '0'], ['Unit', '@'],
 		['Renews on', 'yyyy-mm-dd'], ['Ends on', 'yyyy-mm-dd'], ['Add to spending', '@'], ['Spending from', 'yyyy-mm-dd'],
-		['Notes', '@'], ['Logo', '@'], ['Logged', '@'],
+		['Notes', '@'], ['Started on', 'yyyy-mm-dd'], ['Archived', '@'], ['Price changes', '@'], ['Payment changes', '@'],
+		['Logo', '@'], ['Logged', '@'],
 	];
 	// The Spending Tracker's note of the last renewal it added for each subscription,
-	// so one you delete from your spending doesn't come back
-	const CHARGE_COLUMNS = [['Subscription ID', '@'], ['Added through', 'yyyy-mm-dd']];
+	// so one you delete from your spending doesn't come back, and what each added payment was,
+	// so a payment changed later (a discount, or skipped) updates your spending too
+	const CHARGE_COLUMNS = [['Subscription ID', '@'], ['Added through', 'yyyy-mm-dd'], ['Added payments', '@']];
 
 	// Currencies the Bank of Canada publishes a daily rate for
 	const CURRENCIES = ['CAD', 'USD', 'EUR', 'GBP', 'AUD', 'NZD', 'JPY', 'CHF', 'SEK', 'NOK', 'MXN', 'INR', 'CNY', 'HKD', 'SGD', 'KRW', 'BRL', 'ZAR'];
@@ -44,8 +46,25 @@ const SUB = (function () {
 	// ── Rows in the Sheet ────────────────────────
 
 	const yes = v => v === true || /^(yes|true|1)$/i.test(String(v).trim());
+	const json = v => v && (Array.isArray(v) ? v.length : Object.keys(v).length) ? JSON.stringify(v) : '';
 	const row = s => [s.id, s.service, s.company, s.website, s.category, s.amount, s.currency, s.cad, s.every, s.unit,
-		s.anchor, s.ends, s.toSpending ? 'Yes' : 'No', s.spendFrom, s.notes, s.logo, s.logged];
+		s.anchor, s.ends, s.toSpending ? 'Yes' : 'No', s.spendFrom, s.notes, s.start || '', s.archived ? 'Yes' : 'No', json(s.prices), json(s.edits), s.logo, s.logged];
+	const parse = (v, empty) => { try { const x = JSON.parse(String(v || '')); return x && typeof x === 'object' ? x : empty; } catch (e) { return empty; } };
+	const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+	// Fills in what older subscriptions didn't have
+	function tidy(s) {
+		s.prices = (Array.isArray(s.prices) ? s.prices : []).filter(c => c && isDay(c.from) && num(c.amount) !== '').map(c => ({ from: c.from, amount: cents(num(c.amount)) })).sort((a, b) => a.from.localeCompare(b.from));
+		const edits = {};
+		for (const [d, e] of Object.entries(s.edits && typeof s.edits === 'object' ? s.edits : {})) {
+			if (!isDay(d) || !e) continue;
+			edits[d] = { amount: num(e.amount) === '' ? '' : cents(num(e.amount)), cad: num(e.cad) === '' ? '' : cents(num(e.cad)), skip: !!e.skip, note: String(e.note || '') };
+		}
+		s.edits = edits;
+		s.archived = !!s.archived;
+		s.start = isDay(s.start || '') ? s.start : '';
+		return s;
+	}
 
 	function fromTable(table) {
 		const subs = {};
@@ -64,20 +83,24 @@ const SUB = (function () {
 				cad: num(get(r, 'CAD amount')) === '' ? '' : cents(num(get(r, 'CAD amount'))),
 				every: Math.max(1, Math.round(num(get(r, 'Every')) || 1)), unit: UNITS.includes(unit) ? unit : 'month',
 				anchor, ends: day(get(r, 'Ends on')), toSpending: yes(get(r, 'Add to spending')), spendFrom: day(get(r, 'Spending from')),
-				notes: String(get(r, 'Notes')).trim(), logo: String(get(r, 'Logo')).startsWith('data:image/') ? String(get(r, 'Logo')) : '', logged: String(get(r, 'Logged')),
+				notes: String(get(r, 'Notes')).trim(), start: day(get(r, 'Started on')), archived: yes(get(r, 'Archived')),
+				prices: parse(get(r, 'Price changes'), []), edits: parse(get(r, 'Payment changes'), {}), logo: String(get(r, 'Logo')).startsWith('data:image/') ? String(get(r, 'Logo')) : '', logged: String(get(r, 'Logged')),
 			};
+			tidy(subs[id]);
 		}
 		return subs;
 	}
+	// { through: {id: date}, added: {id: {date: what was added}} }
 	function chargesFrom(table) {
-		const done = {};
-		if (!table || !table.rows) return done;
-		const id = table.headers.indexOf('Subscription ID'), through = table.headers.indexOf('Added through');
+		const through = {}, added = {};
+		if (!table || !table.rows) return { through, added };
+		const id = table.headers.indexOf('Subscription ID'), at = table.headers.indexOf('Added through'), what = table.headers.indexOf('Added payments');
 		for (const r of table.rows) {
-			const k = String(r[id] || '').trim(), d = String(r[through] || '').slice(0, 10);
-			if (k && /^\d{4}-\d{2}-\d{2}$/.test(d) && !(done[k] >= d)) done[k] = d;
+			const k = String(r[id] || '').trim(), d = String(r[at] || '').slice(0, 10);
+			if (!k || !isDay(d)) continue;
+			if (!(through[k] >= d)) { through[k] = d; added[k] = what < 0 ? {} : parse(r[what], {}); }
 		}
-		return done;
+		return { through, added };
 	}
 
 	// ── Renewal dates ────────────────────────────
@@ -118,6 +141,37 @@ const SUB = (function () {
 		return '';
 	}
 	const ended = (s, on = today()) => !!s.ends && s.ends < on;
+	// Archived, or past its end date: shown under Archived
+	const gone = s => s.archived || ended(s);
+
+	// ── Payments ─────────────────────────────────
+	// A payment's amount is the price at the time (prices can change over time), unless that one
+	// payment was changed: a discount, a different charge in Canadian dollars, or skipped.
+
+	const startOf = s => s.start || (s.spendFrom ? addDays(s.spendFrom, 1) : s.anchor);
+	function priceOn(s, d) {
+		let p = s.amount;
+		for (const c of s.prices || []) if (c.from <= d) p = c.amount;
+		return p;
+	}
+	const nowPrice = s => priceOn(s, next(s) || s.ends || today());
+	// The Canadian dollar charge typed on the subscription applies to its current price
+	const lastChange = s => (s.prices || []).length ? s.prices[s.prices.length - 1].from : '';
+	function payment(s, d) {
+		const e = (s.edits || {})[d] || {};
+		const regular = priceOn(s, d);
+		const amount = e.skip ? 0 : e.amount !== '' && e.amount !== undefined ? e.amount : regular;
+		const cad = e.skip ? '' : e.cad !== '' && e.cad !== undefined ? e.cad : (s.cad !== '' && s.cad !== undefined && d >= lastChange(s) && amount === regular ? s.cad : '');
+		return { date: d, amount, regular, cad, skip: !!e.skip, note: e.note || '', edited: !!(s.edits || {})[d] };
+	}
+	// Payments from the start (or a date) up to a date
+	function payments(s, from, to) {
+		const first = startOf(s);
+		const after = addDays(from && from > first ? from : first, -1);
+		return renewals(s, after, to).map(d => payment(s, d));
+	}
+	// What a payment was, in short, to tell if it changed after going into your spending
+	const sig = p => `${p.skip ? 'skip' : p.amount}|${p.cad}|${p.note}`;
 
 	// How often, in words
 	function cycleName(s) {
@@ -125,7 +179,7 @@ const SUB = (function () {
 		return `Every ${s.every} ${s.unit}s`;
 	}
 	// A cost turned into how much it is per month, for totals
-	const perMonth = s => s.amount * { day: 365.25 / 12, week: 52.1775 / 12, month: 1, year: 1 / 12 }[s.unit] / s.every;
+	const perMonth = s => nowPrice(s) * { day: 365.25 / 12, week: 52.1775 / 12, month: 1, year: 1 / 12 }[s.unit] / s.every;
 
 	// ── Exchange rates ───────────────────────────
 	// Canadian dollars per unit of another currency, from the Bank of Canada's daily
@@ -162,17 +216,22 @@ const SUB = (function () {
 	// The newest rate already looked up, for showing estimates straight away
 	const lastRate = currency => currency === 'CAD' ? 1 : rates()[`${currency} latest`] || 0;
 
-	// What a renewal costs in Canadian dollars: the amount you typed in, or converted at that day's rate
+	// What a payment costs in Canadian dollars: the amount typed in, or converted at that day's rate
 	async function cadOn(s, date) {
-		if (s.currency === 'CAD') return s.amount;
-		if (s.cad !== '' && s.cad !== undefined) return s.cad;
-		return cents(s.amount * await rate(s.currency, date));
+		const p = payment(s, date);
+		if (p.skip) return 0;
+		if (s.currency === 'CAD') return p.amount;
+		if (p.cad !== '') return p.cad;
+		return cents(p.amount * await rate(s.currency, date));
 	}
-	// The same, straight away, from the newest rate on hand (0 if there isn't one yet)
-	function cadNow(s) {
-		if (s.currency === 'CAD') return s.amount;
-		if (s.cad !== '' && s.cad !== undefined) return s.cad;
-		return cents(s.amount * lastRate(s.currency));
+	// The same, straight away, from the newest rate on hand (0 if there isn't one yet);
+	// with no date, the next payment
+	function cadNow(s, date) {
+		const p = payment(s, date || next(s) || s.ends || today());
+		if (p.skip) return 0;
+		if (s.currency === 'CAD') return p.amount;
+		if (p.cad !== '') return p.cad;
+		return cents(p.amount * lastRate(s.currency));
 	}
 
 	// ── The site icon for a web address ──────────
@@ -184,5 +243,6 @@ const SUB = (function () {
 		try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch (e) { return null; }
 	}
 
-	return { TABLE, CHARGES, STORE, COLUMNS, CHARGE_COLUMNS, CURRENCIES, UNITS, num, cents, money, today, addDays, row, fromTable, chargesFrom, renewals, next, ended, cycleName, perMonth, rate, lastRate, cadOn, cadNow, domain, siteIcon, onDevice };
+	return { TABLE, CHARGES, STORE, COLUMNS, CHARGE_COLUMNS, CURRENCIES, UNITS, num, cents, money, today, addDays, row, tidy, fromTable, chargesFrom, renewals, next, ended, gone,
+		startOf, priceOn, nowPrice, payment, payments, sig, cycleName, perMonth, rate, lastRate, cadOn, cadNow, domain, siteIcon, onDevice };
 })();

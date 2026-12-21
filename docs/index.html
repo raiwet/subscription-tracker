@@ -29,11 +29,16 @@
 		<main class="tool">
 			<img class="logo" src="icon.svg" alt="">
 			<h1>Subscription Tracker</h1>
+			<div class="choices views" role="radiogroup" aria-label="View">
+				<label><input type="radio" name="view" value="list" checked><span>Subscriptions</span></label>
+				<label><input type="radio" name="view" value="calendar"><span>Calendar</span></label>
+				<label><input type="radio" name="view" value="archived"><span>Archived</span></label>
+			</div>
 			<div class="bar">
 				<p class="sync muted" id="sync" role="status"></p>
 			</div>
 
-			<section id="view-main" class="side-split">
+			<section id="view-list" class="side-split">
 				<dl class="stats big" id="glance"></dl>
 				<div class="row"><button type="button" class="main" id="add">Add a subscription</button></div>
 				<div id="list"></div>
@@ -42,6 +47,24 @@
 					<p class="muted per-month">Each month</p>
 					<div class="bars" id="by-cat"></div>
 				</div>
+			</section>
+
+			<!-- ── Calendar ────────────────────────── -->
+			<section id="view-calendar" hidden>
+				<div class="month-nav">
+					<button type="button" class="icon-btn" id="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+					<h2 id="cal-title"></h2>
+					<button type="button" class="icon-btn" id="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+					<span class="amt" id="cal-total"></span>
+				</div>
+				<div class="cal" id="cal" role="grid"></div>
+				<div id="cal-day"></div>
+			</section>
+
+			<!-- ── Archived ────────────────────────── -->
+			<section id="view-archived" hidden>
+				<p class="muted">Subscriptions you've archived or that have ended. Their past payments stay in the calendar and your spending.</p>
+				<div id="archived-list"></div>
 			</section>
 
 			<div class="foot">
@@ -97,16 +120,44 @@
 						<div><label for="every">Every</label><input id="every" type="number" min="1" max="99" step="1" inputmode="numeric" value="1"></div>
 						<div><label class="sr" for="unit">Unit</label><select id="unit" aria-label="Unit"><option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option></select></div>
 					</div>
+					<div id="price-from-box" hidden>
+						<label for="price-from">New price starts</label>
+						<input id="price-from" type="date">
+						<p class="under muted">Payments before this keep the old price.</p>
+					</div>
 					<div class="pair">
 						<div><label for="anchor">Next renewal</label><input id="anchor" type="date"></div>
-						<div><label for="ends">Ends on <span class="muted">(optional)</span></label><input id="ends" type="date"></div>
+						<div><label for="start">Started <span class="muted">(optional)</span></label><input id="start" type="date"></div>
 					</div>
+					<div><label for="ends">Ends on <span class="muted">(optional)</span></label><input id="ends" type="date"></div>
 					<div><label for="category">Category</label><div class="cat-row"><select id="category"></select><button type="button" class="new-cat" id="new-cat" aria-label="New category">+ New</button></div></div>
 					<label class="check"><input type="checkbox" id="to-spending" checked><span>Add each renewal to the <a href="/spending-tracker/" target="_blank" rel="noopener">Spending Tracker</a></span></label>
 					<div><label for="notes">Notes <span class="muted">(optional)</span></label><textarea id="notes" rows="2" maxlength="400"></textarea></div>
+					<div id="pay-box" hidden>
+						<h3>Payments</h3>
+						<p class="muted under" style="margin-top: 0 !important">Tap a payment to change it, like a discount or a month you weren't charged.</p>
+						<div id="pay-list"></div>
+						<div class="row"><button type="button" id="pay-more" hidden>Show all</button></div>
+					</div>
 					<p class="muted" id="sub-status" role="status"></p>
-					<div class="row"><button class="main" id="sub-go">Add</button><button type="button" id="delete" hidden>Delete</button></div>
+					<div class="row"><button class="main" id="sub-go">Add</button><button type="button" id="archive" hidden>Archive</button><button type="button" id="delete" hidden>Delete</button></div>
 					<datalist id="companies"></datalist>
+				</form>
+			</dialog>
+
+			<!-- ── One payment ─────────────────────── -->
+			<dialog id="pay-dialog" aria-labelledby="pay-title">
+				<div class="dialog-head"><h2 id="pay-title">Payment</h2><button type="button" data-close>Cancel</button></div>
+				<form class="dialog-body" id="pay-form" novalidate>
+					<p class="muted" id="pay-about"></p>
+					<label class="check"><input type="checkbox" id="pay-skip"><span>Not charged this time</span></label>
+					<div id="pay-fields">
+						<div><label for="pay-amount" id="pay-amount-label">Amount</label><input id="pay-amount" type="text" inputmode="decimal" autocomplete="off"></div>
+						<div id="pay-cad-box" hidden style="margin-top: 1rem"><label for="pay-cad">Charged in Canadian dollars <span class="muted">(optional)</span></label><div class="money"><span aria-hidden="true">$</span><input id="pay-cad" type="text" inputmode="decimal" autocomplete="off"></div></div>
+					</div>
+					<div><label for="pay-note">Note <span class="muted">(optional)</span></label><input id="pay-note" type="text" autocomplete="off" maxlength="80" placeholder="50% off, free month"></div>
+					<p class="muted" id="pay-status" role="status"></p>
+					<div class="row"><button class="main" id="pay-go">Save</button><button type="button" id="pay-reset" hidden>Back to the regular price</button></div>
 				</form>
 			</dialog>
 
@@ -169,8 +220,19 @@
 					<p>Categories are shared with the Spending Tracker. Tap <b>+ New</b> beside Category to add one, with an emoji; it shows up in the Spending Tracker too. Rename or remove them there.</p>
 					</section>
 					<section class="part">
-					<h3>Cancelling</h3>
-					<p>Set <b>Ends on</b> to the last day you've paid for. It renews until then, then moves to <b>Ended</b>, where you can still see it.</p>
+					<h3>Cancelling and archiving</h3>
+					<p>To stop one now, tap the pencil and then <b>Archive</b>. Payments up to today count as made, and nothing after. It moves to <b>Archived</b>, where <b>Unarchive</b> brings it back.</p>
+					<p>To stop one later, set <b>Ends on</b> to the last day you've paid for. It renews until then, then moves to Archived.</p>
+					</section>
+					<section class="part">
+					<h3>Payments and price changes</h3>
+					<p>Editing a subscription lists its payments, from <b>Started</b> (or when you added it) to the next few. Tap one to change just that payment: a discount, a different charge, or <b>Not charged this time</b>. Add a note like "50% off".</p>
+					<p>When the price goes up or down, change the <b>Amount</b>. You'll be asked when the new price starts; payments before then keep the old price.</p>
+					<p>Payments that are already in the Spending Tracker are updated there too, the next time it's opened.</p>
+					</section>
+					<section class="part">
+					<h3>Calendar</h3>
+					<p>Shows each month with the logo of everything that renews, and on a computer what each costs. Tap a day to see its payments and change one. Use the arrows for other months; past months show what was paid.</p>
 					</section>
 					<section class="part">
 					<h3>Into your spending</h3>
