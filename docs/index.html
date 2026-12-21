@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!--
+	Subscription Tracker
+	Keeps track of your subscriptions: what they cost, how often they renew, and
+	when the next renewal is. Each renewal can go into the Spending Tracker on its
+	day. Saves on the device first, then to the same Google Sheet as the Spending
+	Tracker, in a tab called "Subscriptions" (setup is in the Guide).
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google.com https://*.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://www.bankofcanada.ca https://api.frankfurter.dev; form-action 'none'; base-uri 'none'">
+		<meta name="robots" content="noindex">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Subscription Tracker</title>
+		<meta name="description" content="Keep track of your subscriptions, what they cost and when they renew.">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="icon.svg">
+		<link rel="apple-touch-icon" href="icon.png">
+		<link rel="stylesheet" href="/assets/tools/2026-12/scroll.css">
+		<link rel="stylesheet" href="/assets/tools/2026-12/tool.css">
+		<link rel="stylesheet" href="style.css">
+		<script src="/assets/tools/2026-12/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+	</head>
+	<body>
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="tool">
+			<img class="logo" src="icon.svg" alt="">
+			<h1>Subscription Tracker</h1>
+			<div class="bar">
+				<p class="sync muted" id="sync" role="status"></p>
+			</div>
+
+			<section id="view-main" class="side-split">
+				<dl class="stats big" id="glance"></dl>
+				<div class="row"><button type="button" class="main" id="add">Add a subscription</button></div>
+				<div id="list"></div>
+				<div class="side" id="side">
+					<h2>By category</h2>
+					<p class="muted per-month">Each month</p>
+					<div class="bars" id="by-cat"></div>
+				</div>
+			</section>
+
+			<div class="foot">
+				<div id="toast-home"><div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div></div>
+				<div class="nudge-row">
+					<div class="nudge" id="nudge" role="note" hidden>
+						<p>Connect a Google Sheet, so your subscriptions are saved there, on your other devices, and in the Spending Tracker.</p>
+						<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
+						<button type="button" class="nudge-close" id="nudge-close" aria-label="Hide this">×</button>
+					</div>
+				</div>
+				<button type="button" id="open-settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+
+			<!-- ── A subscription ──────────────────── -->
+			<dialog id="sub-dialog" aria-labelledby="sub-title">
+				<div class="dialog-head"><h2 id="sub-title">New subscription</h2><button type="button" data-close>Cancel</button></div>
+				<form class="dialog-body" id="sub-form" novalidate>
+					<div class="pair stack-phone">
+						<div><label for="service">Service</label><input id="service" type="text" autocomplete="off" maxlength="60" placeholder="Netflix, iCloud+"></div>
+						<div><label for="company">Company <span class="muted">(optional)</span></label><input id="company" type="text" list="companies" autocomplete="off" maxlength="60" placeholder="Apple"></div>
+					</div>
+					<div>
+						<label for="website">Website <span class="muted">(optional, for the logo)</span></label>
+						<div class="logo-row">
+							<span class="sub-logo big" id="logo-preview" aria-hidden="true"></span>
+							<input id="website" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" placeholder="netflix.com">
+						</div>
+						<div class="row logo-buttons"><button type="button" id="upload-logo">Upload a logo</button><button type="button" class="quiet" id="remove-logo" hidden>Use the website's</button></div>
+						<input type="file" id="logo-file" accept=".svg,.webp,.png,image/svg+xml,image/webp,image/png" hidden>
+						<p class="under muted" id="logo-note">The logo comes from the website. If it looks blurry, upload your own: SVG, WebP or PNG.</p>
+					</div>
+					<div class="pair">
+						<div><label for="amount">Amount</label><input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
+						<div><label for="currency">Currency</label><select id="currency"></select></div>
+					</div>
+					<div id="cad-box" hidden>
+						<label for="cad">Charged in Canadian dollars <span class="muted">(optional)</span></label>
+						<div class="money"><span aria-hidden="true">$</span><input id="cad" type="text" inputmode="decimal" autocomplete="off"></div>
+						<p class="under muted" id="cad-note"></p>
+					</div>
+					<fieldset>
+						<legend>Renews</legend>
+						<div class="choices" id="cycle" role="radiogroup" aria-label="Renews">
+							<label><input type="radio" name="cycle" value="month"><span>Monthly</span></label>
+							<label><input type="radio" name="cycle" value="year"><span>Yearly</span></label>
+							<label><input type="radio" name="cycle" value="week"><span>Weekly</span></label>
+							<label><input type="radio" name="cycle" value="custom"><span>Custom</span></label>
+						</div>
+					</fieldset>
+					<div class="pair" id="custom-box" hidden>
+						<div><label for="every">Every</label><input id="every" type="number" min="1" max="99" step="1" inputmode="numeric" value="1"></div>
+						<div><label class="sr" for="unit">Unit</label><select id="unit" aria-label="Unit"><option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option></select></div>
+					</div>
+					<div class="pair">
+						<div><label for="anchor">Next renewal</label><input id="anchor" type="date"></div>
+						<div><label for="ends">Ends on <span class="muted">(optional)</span></label><input id="ends" type="date"></div>
+					</div>
+					<div><label for="category">Category</label><select id="category"></select></div>
+					<label class="check"><input type="checkbox" id="to-spending" checked><span>Add each renewal to the Spending Tracker</span></label>
+					<div><label for="notes">Notes <span class="muted">(optional)</span></label><textarea id="notes" rows="2" maxlength="400"></textarea></div>
+					<p class="muted" id="sub-status" role="status"></p>
+					<div class="row"><button class="main" id="sub-go">Add</button><button type="button" id="delete" hidden>Delete</button></div>
+					<datalist id="companies"></datalist>
+				</form>
+			</dialog>
+
+			<!-- ── Settings ────────────────────────── -->
+			<dialog id="settings" class="two-col" aria-labelledby="settings-title">
+				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+					<h3 style="margin-top: 0">Sync</h3>
+					<p class="muted">Use the same Sheet as the Spending Tracker, so renewals can go into your spending. The <button type="button" class="link" data-open-guide>Guide</button> shows how.</p>
+					<div class="row" id="use-spending-row" hidden style="margin-top: 0.6rem"><button type="button" id="use-spending">Use the Spending Tracker's Sheet</button></div>
+					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
+					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
+					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
+					<p class="muted" id="connect-status" role="status"></p>
+					</section>
+					<section class="part">
+					<h3>Categories</h3>
+					<p class="muted">Subscriptions use the Spending Tracker's categories, so renewals land in the right one. Add or change them in the <a href="/spending-tracker/">Spending Tracker</a>'s Settings.</p>
+					</section>
+					<section class="part">
+					<h3>Backup</h3>
+					<p class="muted">Your subscriptions, as a spreadsheet file.</p>
+					<div class="row"><button type="button" id="export">Download CSV</button></div>
+					</section>
+				</div>
+			</dialog>
+
+			<!-- ── Guide ───────────────────────────── -->
+			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+					<h3 style="margin-top: 0">Adding a subscription</h3>
+					<ol>
+						<li>Tap <b>Add a subscription</b>. Type the service, and the company if it's different (iCloud+ from Apple).</li>
+						<li>Type what it costs and pick the currency.</li>
+						<li>Pick how often it renews, and the date of the next renewal. For anything else, like every 3 months, pick <b>Custom</b>.</li>
+						<li>Tap <b>Add</b>. Tap the pencil beside a subscription to change it, cancel it or delete it.</li>
+					</ol>
+					<p>The list is in order of what renews next. The totals at the top are in Canadian dollars, with yearly ones counted as a twelfth each month.</p>
+					</section>
+					<section class="part">
+					<h3>Cancelling</h3>
+					<p>Set <b>Ends on</b> to the last day you've paid for. It renews until then, then moves to <b>Ended</b>, where you can still see it.</p>
+					</section>
+					<section class="part">
+					<h3>Into your spending</h3>
+					<p>With <b>Add each renewal to the Spending Tracker</b> ticked, each renewal goes into your spending on its date, the next time the Spending Tracker is opened, from the date you add the subscription onward. It's recorded under the subscription's category, and marked as a subscription.</p>
+					<p>You can change or delete one there like any purchase; a deleted one doesn't come back. This needs both tools on the same Sheet.</p>
+					</section>
+					<section class="part">
+					<h3>Other currencies</h3>
+					<p>Totals and spending use that day's Bank of Canada exchange rate. Your card may add a fee, so if you know the exact charge in Canadian dollars, type it in <b>Charged in Canadian dollars</b> and that's used instead.</p>
+					</section>
+					<section class="part">
+					<h3>Logos</h3>
+					<p>Type the company's website, like netflix.com, and its icon shows. Some sites only have a small one, which looks blurry. Then tap <b>Upload a logo</b> and pick an SVG, WebP or PNG file; it's shrunk to fit and saved with the subscription.</p>
+					</section>
+					<section class="part">
+					<h3>Saving</h3>
+					<p>Everything saves on this device right away, even with no signal, and goes to your Google Sheet when you're online. The line under the title says if anything is waiting.</p>
+					</section>
+					<section class="part">
+					<h3 id="guide-setup">Setting up your Google Sheet</h3>
+					<p>If the Spending Tracker is already set up on this device, tap <b>Use the Spending Tracker's Sheet</b> in Settings. On another device, paste in the same address and key it uses. Subscriptions go in a tab of their own.</p>
+					<p>Starting fresh? Set up the Sheet once, then use it for both:</p>
+					<ol>
+						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>. Give it any name.</li>
+						<li>Choose <b>Extensions → Apps Script</b>. Delete what's there and paste in the script. <button type="button" id="copy-script" style="display: inline-flex; min-height: 36px; margin-top: 0.4rem">Copy the script</button></li>
+						<li>Save (the disk icon). Pick <b>setup</b> in the list beside <b>Run</b>, then tap Run.</li>
+						<li>Google asks for permission. Choose your account, then <b>Advanced → Go to … (unsafe)</b> and <b>Allow</b>. It says unsafe because Google hasn't reviewed your own script.</li>
+						<li>The <b>Execution log</b> shows <code>Your key: …</code>. Copy the key.</li>
+						<li>Choose <b>Deploy → New deployment</b>. Click the gear and pick <b>Web app</b>. Set <b>Execute as</b> to Me and <b>Who has access</b> to Anyone, then Deploy.</li>
+						<li>Copy the <b>Web app</b> address. Paste it and the key into Settings here and in the Spending Tracker, and tap Save.</li>
+					</ol>
+					<p>"Anyone" lets this page reach the script, but nothing happens without your key. Keep the key private. If it ever gets out, run <b>newKey</b> the same way as setup.</p>
+					</section>
+					<section class="part">
+					<h3>Privacy</h3>
+					<p>Your subscriptions go only to your own Google Sheet, and are kept on this device so it works offline. To show a logo, the website you type is sent to Google's icon service. Exchange rates come from the Bank of Canada; only the currency and date are sent.</p>
+					</section>
+				</div>
+			</dialog>
+		</main>
+
+		<script src="/assets/tools/2026-12/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
+		<script src="/spending-tracker/spending.js"></script>  <!-- categories, shared with the Spending Tracker -->
+		<script src="subs.js"></script>
+		<script src="app.js"></script>
+	</body>
+</html>

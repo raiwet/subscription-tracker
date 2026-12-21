@@ -1,1 +1,40 @@
-# subscription-tracker
+# Subscription Tracker
+
+Keeps track of your subscriptions (service, company, category, amount and currency, how often they renew, and the next renewal), with monthly and yearly totals in Canadian dollars and logos from each company's website or your own upload. Each renewal can go into the [Spending Tracker](https://raiwet.ca/spending-tracker/) on its date. Saves on the device first, then to the same Google Sheet as the Spending Tracker.
+
+Live at **[raiwet.ca/subscription-tracker](https://raiwet.ca/subscription-tracker/)**, served by GitHub Pages from `docs/`.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `docs/index.html` | The page |
+| `docs/style.css` | This tool's own styles |
+| `docs/subs.js` | Subscriptions as data: Sheet rows, renewal dates, costs and exchange rates. The Spending Tracker loads it too |
+| `docs/app.js` | The page itself |
+| `docs/icon.svg`, `docs/icon.png` | Its icon (the PNG is for home screens) |
+
+## Shared files
+
+It also loads a few files shared by all the tools from the main site, by dated release.
+This one uses **2026-12**:
+
+- `/assets/tools/2026-12/tool.css` and `scroll.css`: the base look and scroll bars
+- `/assets/tools/2026-12/look.js`: the site's look when opened from raiwet.ca
+- `/assets/tools/2026-12/sheet-script.gs`: the script its Google Sheet runs
+
+To move it to a newer release, change `2026-12` in `docs/index.html` and check the
+tool still looks and works right. Details are in the main site's
+`docs/assets/tools/README.md`.
+
+Your data is saved in the browser on raiwet.ca, so it isn't affected by which repo
+serves the page.
+
+## Works with the Spending Tracker
+
+- It loads `/spending-tracker/spending.js` for the categories, which both tools share.
+- The Spending Tracker loads `/subscription-tracker/subs.js` to add each renewal to
+  your spending, and notes the last one it added in the Sheet's "Subscription charges"
+  tab, so a renewal you delete there isn't added again.
+- Exchange rates come from the Bank of Canada's Valet API, with the European Central
+  Bank's (through Frankfurter) as a backup.
