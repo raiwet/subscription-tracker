@@ -698,10 +698,12 @@
 		await sync();
 		showConnection(SY.problem ? $('sync').textContent : done);
 	}
-	$('connect').addEventListener('click', () => {
+	$('connect').addEventListener('click', async () => {
 		const url = $('url').value.trim(), key = $('key').value.trim();
 		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) return showConnection('That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.');
 		if (!key) return showConnection('Paste in the key too.');
+		showConnection('Checking the Sheet…');
+		if (!(await SY.checkSheet(url, key))) return showConnection('Not connected. Nothing was changed in that Sheet.');  // another tracker's Sheet, and you said no
 		connect(url, key, 'Connected. Your subscriptions are syncing.');
 	});
 	$('use-spending').addEventListener('click', () => {
