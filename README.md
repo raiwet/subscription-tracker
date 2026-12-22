@@ -38,3 +38,17 @@ serves the page.
   tab, so a renewal you delete there isn't added again.
 - Exchange rates come from the Bank of Canada's Valet API, with the European Central
   Bank's (through Frankfurter) as a backup.
+
+## Tests
+
+The tests check that it opens without errors, saves (with a second copy on the device), syncs to a Sheet and on to a second device, restores from a backup and an earlier copy, and works offline. They run on GitHub after every push.
+
+To run them on your own computer (needs Node):
+
+```
+git clone https://github.com/raiwet/raiwet.github.io .site
+git clone https://github.com/raiwet/spending-tracker .spending
+npm ci
+npx playwright install chromium
+npx playwright test
+```

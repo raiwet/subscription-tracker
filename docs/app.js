@@ -13,6 +13,11 @@
 	let D;
 	try { D = JSON.parse(localStorage.getItem(SUB.STORE)); } catch (e) {}
 	D = Object.assign({ subs: {}, categories: [], queue: [], lastSync: 0 }, D || {});
+	// What's saved has a version. When its shape changes, raise DATA_VERSION and upgrade older
+	// data here, one version at a time (if (D.v < 2) { …; D.v = 2; }), so nothing saved is lost.
+	const DATA_VERSION = 1;
+	if (!(D.v >= 1)) D.v = 1;  // saved before versions were added
+	if (D.v > DATA_VERSION) console.warn('Saved by a newer version of this tool; it may not all show here.');
 	D.settings = Object.assign({ url: '', key: '' }, D.settings || {});
 	for (const s of Object.values(D.subs)) SUB.tidy(s);
 	const keep = () => { try { localStorage.setItem(SUB.STORE, JSON.stringify(D)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
