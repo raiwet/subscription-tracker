@@ -216,18 +216,22 @@
 		const from = `${calMonth}-01`, to = `${calMonth}-${String(days).padStart(2, '0')}`;
 		const byDay = dayPayments(from, to);
 		let total = 0;
+		// What each day costs, in Canadian dollars (skipped payments cost nothing)
+		const cost = {};
+		for (const [d, list] of Object.entries(byDay)) cost[d] = list.reduce((sum, { s, p }) => sum + (p.skip ? 0 : SUB.cadNow(s, p.date)), 0);
+		const top = Math.max(0, ...Object.values(cost));
 		const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => el('span', { className: 'dow', textContent: d }));
 		for (let i = 0; i < lead; i++) cells.push(el('span', { className: 'day out' }));
 		for (let n = 1; n <= days; n++) {
 			const d = `${calMonth}-${String(n).padStart(2, '0')}`, list = byDay[d] || [];
 			for (const { s, p } of list) total += SUB.cadNow(s, p.date);
-			const logos = el('span', { className: 'logos' }, ...list.slice(0, 3).map(({ s }) => logo(s)), ...(list.length > 3 ? [el('span', { className: 'more', textContent: `+${list.length - 3}` })] : []));
-			const each = el('span', { className: 'each' }, ...list.slice(0, 3).map(({ s, p }) => el('span', { className: p.skip ? 'skip' : '' }, logo(s), SUB.money(p.amount, s.currency))),
-				...(list.length > 3 ? [el('span', { className: 'more', textContent: `+${list.length - 3} more` })] : []));
-			const b = el('button', { type: 'button', className: 'day' + (d === today() ? ' today' : '') + (d < today() ? ' past' : '') + (d === calPicked ? ' picked' : '') },
-				el('span', { className: 'n', textContent: n }), logos, each);
-			b.setAttribute('aria-label', `${niceDate(d)}: ${list.length ? list.map(({ s, p }) => `${s.service} ${SUB.money(p.amount, s.currency)}`).join(', ') : 'nothing'}`);
-			b.addEventListener('click', () => { calPicked = d; renderCal(); });
+			// A heat map: just the date, darker the more renews that day (tap it for the details)
+			const c = cost[d] || 0, heat = c && top ? Math.round(12 + 58 * Math.sqrt(c / top)) : 0;  // square root, so small days still show
+			const b = el('button', { type: 'button', className: 'day' + (d === today() ? ' today' : '') + (d === calPicked ? ' picked' : '') + (heat > 45 ? ' hot' : '') + (list.length && !c ? ' skipped' : '') },
+				el('span', { className: 'n', textContent: n }));
+			b.style.setProperty('--heat', heat + '%');
+			b.setAttribute('aria-label', `${niceDate(d)}: ${list.length ? list.map(({ s, p }) => `${s.service} ${SUB.money(p.amount, s.currency)}${p.skip ? ' (skipped)' : ''}`).join(', ') : 'nothing'}`);
+			b.addEventListener('click', () => { calPicked = calPicked === d ? '' : d; renderCal(); });  // tap again to close
 			cells.push(b);
 		}
 		$('cal').replaceChildren(...cells);

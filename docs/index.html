@@ -41,6 +41,7 @@
 		<script src="/assets/js/projects/2026-12/remember.js" data-remember="view"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
 		<script src="/assets/js/projects/2026-12/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
 		<script src="/assets/js/projects/2026-12/install.js" defer></script>  <!-- works offline, and can be installed -->
+		<script src="/assets/js/projects/2026-12/pin.js" defer></script>  <!-- the tab bar stays at the top while scrolling -->
 </head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
@@ -48,10 +49,12 @@
 		<main class="tool">
 			<img class="logo" src="icon.svg" alt="">
 			<h1>Subscription Tracker</h1>
-			<div class="choices views" role="radiogroup" aria-label="View">
-				<label><input type="radio" name="view" value="list" checked><span>Active</span></label>
-				<label><input type="radio" name="view" value="calendar"><span>Calendar</span></label>
-				<label><input type="radio" name="view" value="archived"><span>Archive</span></label>
+			<div class="pin">  <!-- stays at the top while scrolling (pin.js) -->
+				<div class="choices views" role="radiogroup" aria-label="View">
+					<label><input type="radio" name="view" value="list" checked><span>Active</span></label>
+					<label><input type="radio" name="view" value="calendar"><span>Calendar</span></label>
+					<label><input type="radio" name="view" value="archived"><span>Archive</span></label>
+				</div>
 			</div>
 			<div class="bar">
 				<p class="sync muted" id="sync" role="status"></p>
@@ -77,6 +80,7 @@
 					<span class="amt" id="cal-total"></span>
 				</div>
 				<div class="cal" id="cal" role="grid"></div>
+				<p class="muted cal-key"><span>Tap a day to see what renews.</span><span class="heat-key" aria-hidden="true">Less <i style="--heat: 0%"></i><i style="--heat: 15%"></i><i style="--heat: 30%"></i><i style="--heat: 50%"></i><i style="--heat: 70%"></i> More</span></p>
 				<div id="cal-day"></div>
 			</section>
 

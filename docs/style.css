@@ -204,25 +204,18 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 .month-nav svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .cal .dow { padding: 0.2rem 0; text-align: center; font-size: 0.8rem; color: var(--text-muted); }
-.tool .cal button.day { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px; min-height: 64px; padding: 4px; border: 0; border-radius: 8px; background: var(--pill-bg); color: inherit; font: inherit; text-align: left; }
-.tool .cal button.day:hover { background: color-mix(in srgb, var(--brand) 16%, var(--pill-bg)); }
+.tool .cal button.day { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: 48px; padding: 5px 6px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--brand) var(--heat, 0%), var(--pill-bg)); color: inherit; font: inherit; text-align: left; }
+.tool .cal button.day:hover { outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent); outline-offset: -2px; }
 .cal .day.out { visibility: hidden; }
-.cal .day .n { font-size: 0.8rem; color: var(--text-muted); }
-.cal .day.today .n { color: var(--brand); font-weight: 700; }
-.tool .cal button.day.picked { box-shadow: inset 0 0 0 2px var(--brand); }
-.cal .day.past { opacity: 0.85; }
-.cal .logos { display: flex; flex-wrap: wrap; gap: 2px; }
-.cal .logos .sub-logo { width: 20px; height: 20px; border-radius: 5px; font-size: 0.7rem; }
-.cal .more { font-size: 0.7rem; color: var(--text-muted); align-self: center; }
-.cal .each { display: none; }
-@media (min-width: 960px) {
-	.tool .cal button.day { min-height: 96px; padding: 6px; }
-	.cal .logos { display: none; }
-	.cal .each { display: flex; flex-direction: column; gap: 3px; }
-	.cal .each > span { display: flex; align-items: center; gap: 4px; font-size: 0.78rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
-	.cal .each .sub-logo { width: 18px; height: 18px; border-radius: 4px; font-size: 0.65rem; }
-	.cal .each .skip { text-decoration: line-through; color: var(--text-muted); }
-	.cal .more { align-self: flex-start; }
-}
+.cal .day .n { font-size: 0.85rem; color: var(--text-muted); }
+.cal .day.hot .n { color: var(--brand-ink); }
+.cal .day.today .n { font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.tool .cal button.day.picked { box-shadow: inset 0 0 0 2px var(--text); }
+.cal .day.skipped .n { text-decoration: line-through; }  /* something was due, but skipped */
+@media (min-width: 600px) { .tool .cal button.day { min-height: 64px; padding: 7px 8px; } }
+.cal-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; margin: 0.6rem 0 0 !important; font-size: 0.85rem; }
+.heat-key { display: inline-flex; align-items: center; gap: 3px; }
+.heat-key i { width: 14px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--brand) var(--heat), var(--pill-bg)); }
+.heat-key i:first-child { margin-left: 3px; } .heat-key i:last-child { margin-right: 3px; }
 #cal-day { margin-top: 1.2rem; }
 #cal-day h2 { margin-bottom: 0.3rem; }
