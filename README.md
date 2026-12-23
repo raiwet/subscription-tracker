@@ -9,10 +9,10 @@ Live at **[raiwet.ca/subscription-tracker](https://raiwet.ca/subscription-tracke
 | File | What it is |
 | --- | --- |
 | `docs/index.html` | The page |
-| `docs/style.css` | This tool's own styles |
-| `docs/subs.js` | Subscriptions as data: Sheet rows, renewal dates, costs and exchange rates. The Spending Tracker loads it too |
-| `docs/app.js` | The page itself |
-| `docs/icon.svg`, `docs/icon.png` | Its icon (the PNG is for home screens) |
+| `docs/assets/css/style.css` | This tool's own styles |
+| `docs/assets/js/subscriptions.js` | Subscriptions as data: Sheet rows, renewal dates, costs and exchange rates. The Spending Tracker loads it too |
+| `docs/assets/js/app.js` | The page itself |
+| `docs/assets/svg/icon.svg`, `docs/assets/png/icon.png` | Its icon (the PNG is for home screens) |
 
 ## Shared files
 
@@ -46,6 +46,7 @@ The tests check that it opens without errors, saves (with a second copy on the d
 To run them on your own computer (needs Node):
 
 ```
+cd tests
 git clone https://github.com/raiwet/raiwet.github.io .site
 git clone https://github.com/raiwet/spending-tracker .spending
 npm ci

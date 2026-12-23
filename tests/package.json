@@ -1,7 +1,7 @@
 {
 	"name": "subscription-tracker",
 	"private": true,
-	"description": "Tests for the Subscription Tracker (the tool itself is plain files in docs/, served by GitHub Pages)",
+	"description": "Tests for the Subscription Tracker (the tool itself is plain files in ../docs/, served by GitHub Pages)",
 	"scripts": {
 		"test": "playwright test"
 	},

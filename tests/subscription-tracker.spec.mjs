@@ -1,5 +1,5 @@
 // The Subscription Tracker's tests
-import { test, expect, trackerTests, stored } from '../.site/tests/kit/common.mjs';
+import { test, expect, trackerTests, stored } from './.site/tests/kit/common.mjs';
 
 async function add(page, service) {
 	await page.click('label:has(input[value="list"])');
