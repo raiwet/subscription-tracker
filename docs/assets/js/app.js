@@ -1,22 +1,14 @@
 (function () {
-	const { $, el, newId, niceDate, monthName, pencilButton, say, askDelete, formProblem, connectionSettings, downloadCsv, keepSyncing } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, niceDate, pencilButton, saved, saveRows, replaceRows, deleteRows, view, say, askDelete, formProblem, connectionSettings, downloadCsv, keepSyncing, monthCalendar } = Tracker;  // the parts every tracker shares
 	const today = Subscriptions.today;
 	const formatCad = n => Subscriptions.money(n, 'CAD');
 
 	// ── What's kept on this device ───────────────
 	// subs: your subscriptions. categories: the Spending Tracker's list. queue: changes the Sheet hasn't got yet.
 
-	let data;
-	try { data = JSON.parse(localStorage.getItem(Subscriptions.STORE)); } catch (e) {}
-	data = Object.assign({ subs: {}, categories: [], queue: [], lastSync: 0 }, data || {});
-	// What's saved has a version. When its shape changes, raise DATA_VERSION and upgrade older
-	// data here, one version at a time (if (data.v < 2) { …; data.v = 2; }), so nothing saved is lost.
-	const DATA_VERSION = 1;
-	if (!(data.v >= 1)) data.v = 1;  // saved before versions were added
-	if (data.v > DATA_VERSION) console.warn('Saved by a newer version of this tool; it may not all show here.');
+	const { data, keep } = saved(Subscriptions.STORE, { subs: {}, categories: [], queue: [], lastSync: 0 });
 	data.settings = Object.assign({ url: '', key: '' }, data.settings || {});
 	for (const s of Object.values(data.subs)) Subscriptions.tidy(s);
-	const keep = () => { try { localStorage.setItem(Subscriptions.STORE, JSON.stringify(data)); } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); } };
 
 	// The Spending Tracker on this device, for its categories and its Sheet
 	const spending = () => { try { return JSON.parse(localStorage.getItem('spending-tracker')) || {}; } catch (e) { return {}; } };
@@ -26,17 +18,12 @@
 	}
 	const emojiOf = name => (categories().find(c => c.name === name) || { emoji: '🏷️' }).emoji;
 
-	const queue = (op, later) => syncer.queue(op, later);  // waits for the next sync (sync.js)
-
 	// ── Syncing with the Sheet ───────────────────
 
-	const connected = () => syncer.connected();  // to a Sheet, or a file
-	const headers = cols => cols.map(c => c[0]), formats = cols => cols.map(c => c[1]);
-
 	function changeToRows(op) {
-		if (op.type === 'save') return data.subs[op.id] && { action: 'save', table: Subscriptions.TABLE, headers: headers(Subscriptions.COLUMNS), formats: formats(Subscriptions.COLUMNS), rows: [Subscriptions.row(data.subs[op.id])] };
-		if (op.type === 'delete') return { action: 'delete', table: Subscriptions.TABLE, id: 'Subscription ID', ids: [op.id] };
-		if (op.type === 'categories') return { action: 'replace', table: Spending.CATEGORIES, headers: Spending.CATEGORY_COLUMNS.map(c => c[0]), formats: Spending.CATEGORY_COLUMNS.map(c => c[1]), rows: data.categories.map(c => [c.emoji, c.name]) };
+		if (op.type === 'save') return data.subs[op.id] && saveRows(Subscriptions.TABLE, Subscriptions.COLUMNS, [Subscriptions.row(data.subs[op.id])]);
+		if (op.type === 'delete') return deleteRows(Subscriptions.TABLE, 'Subscription ID', [op.id]);
+		if (op.type === 'categories') return replaceRows(Spending.CATEGORIES, Spending.CATEGORY_COLUMNS, data.categories.map(c => [c.emoji, c.name]));
 	}
 
 	// Saving and syncing are the shared sync.js: the Sheet, or a file on this computer. This says
@@ -48,13 +35,7 @@
 		toOps: changeToRows,
 		pull: () => [Subscriptions.TABLE, Spending.CATEGORIES],
 		apply(tables) {
-			// What the Sheet has, with any changes made while this was happening on top
-			const fresh = Subscriptions.fromTable(tables[Subscriptions.TABLE]);
-			for (const op of data.queue) {
-				if (op.type === 'save' && data.subs[op.id]) fresh[op.id] = data.subs[op.id];
-				if (op.type === 'delete') delete fresh[op.id];
-			}
-			data.subs = fresh;
+			data.subs = syncer.merge(Subscriptions.fromTable(tables[Subscriptions.TABLE]), data.subs);
 			const list = Spending.categoriesFrom(tables[Spending.CATEGORIES]);
 			if (list.length && !data.queue.some(op => op.type === 'categories')) data.categories = list;
 		},
@@ -62,9 +43,7 @@
 		render: () => { render(); freshRates(); },  // freshRates: any currencies that came from the Sheet
 		shown: () => connectionPart.showNudge(),
 	});
-	const sync = () => syncer.run();
-
-	const showSync = () => syncer.show();
+	const { queue, run: sync, show: showSync, connected } = syncer;
 
 	// ── Logos ────────────────────────────────────
 	// Your own upload, or the website's icon, or the service's first letter if neither is there
@@ -140,7 +119,7 @@
 		$('active-list').replaceChildren(...(out.length ? out : [el('p', { className: 'muted', textContent: gone.length ? 'Nothing active. Archived ones are under Archive.' : 'No subscriptions yet. Tap Add a subscription to start.' })]));
 		gone.sort((a, b) => (b.ends || '9').localeCompare(a.ends || '9'));
 		$('archived-list').replaceChildren(...(gone.length ? gone.map(subscriptionRow) : [el('p', { className: 'muted', textContent: 'Nothing archived.' })]));
-		if (view() === 'calendar') renderCalendar();
+		if (view() === 'calendar') calendar.draw();
 
 		// Where it goes, each month
 		const byCat = {};
@@ -165,17 +144,15 @@
 
 	// ── Views ────────────────────────────────────
 
-	const view = () => document.querySelector('[name=view]:checked').value;
 	function showView() {
 		for (const v of ['list', 'calendar', 'archived']) $('view-' + v).hidden = view() !== v;
-		if (view() === 'calendar') renderCalendar();
+		if (view() === 'calendar') calendar.draw();
 	}
 	document.querySelectorAll('[name=view]').forEach(r => r.addEventListener('change', showView));
 
 	// ── Calendar ─────────────────────────────────
 	// A month at a time: what renews each day. Past days show what was paid, archived ones included.
 
-	let calendarMonth = today().slice(0, 7), calendarPicked = '';
 	function dayPayments(from, to) {
 		const byDay = {};
 		for (const s of Object.values(data.subs)) {
@@ -185,41 +162,24 @@
 		for (const d in byDay) byDay[d].sort((a, b) => Spending.alpha(a.s.service, b.s.service));
 		return byDay;
 	}
-	function renderCalendar() {
-		const [y, m] = calendarMonth.split('-').map(Number), days = new Date(y, m, 0).getDate(), lead = new Date(y, m - 1, 1).getDay();
-		const from = `${calendarMonth}-01`, to = `${calendarMonth}-${String(days).padStart(2, '0')}`;
-		const byDay = dayPayments(from, to);
-		let total = 0;
-		// What each day costs, in Canadian dollars (skipped payments cost nothing)
-		const cost = {};
-		for (const [d, list] of Object.entries(byDay)) cost[d] = list.reduce((sum, { s, p }) => sum + (p.skip ? 0 : Subscriptions.cadNow(s, p.date)), 0);
-		const top = Math.max(0, ...Object.values(cost));
-		const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => el('span', { className: 'weekday', textContent: d }));
-		for (let i = 0; i < lead; i++) cells.push(el('span', { className: 'day blank' }));
-		for (let n = 1; n <= days; n++) {
-			const date = `${calendarMonth}-${String(n).padStart(2, '0')}`, list = byDay[date] || [];
-			for (const { s, p } of list) total += Subscriptions.cadNow(s, p.date);
-			// A heat map: just the date, darker the more renews that day (tap it for the details)
-			const c = cost[date] || 0, heat = c && top ? Math.round(12 + 58 * Math.sqrt(c / top)) : 0;  // square root, so small days still show
-			const b = el('button', { type: 'button', className: 'day' + (date === today() ? ' today' : '') + (date === calendarPicked ? ' picked' : '') + (heat > 45 ? ' hot' : '') + (list.length && !c ? ' skipped' : '') },
-				el('span', { className: 'day-number', textContent: n }));
-			b.style.setProperty('--heat', heat + '%');
-			b.setAttribute('aria-label', `${niceDate(date)}: ${list.length ? list.map(({ s, p }) => `${s.service} ${Subscriptions.money(p.amount, s.currency)}${p.skip ? ' (skipped)' : ''}`).join(', ') : 'nothing'}`);
-			b.addEventListener('click', () => { calendarPicked = calendarPicked === date ? '' : date; renderCalendar(); });  // tap again to close
-			cells.push(b);
-		}
-		$('calendar').replaceChildren(...cells);
-		$('calendar-title').textContent = monthName(calendarMonth);
-		$('calendar-total').textContent = formatCad(total);
-		$('calendar-total').title = 'In Canadian dollars';
-		// The day you tapped: its payments, each one editable
-		const list = calendarPicked.startsWith(calendarMonth) ? byDay[calendarPicked] || [] : [];
-		$('calendar-day').replaceChildren(...(calendarPicked.startsWith(calendarMonth) ? [el('h2', { textContent: niceDate(calendarPicked) }),
-			...(list.length ? list.map(({ s, p }) => paymentRow(s, p, true)) : [el('p', { className: 'muted', textContent: 'Nothing renews this day.' })])] : []));
-	}
-	const shiftMonth = k => { const [y, m] = calendarMonth.split('-').map(Number), d = new Date(y, m - 1 + k, 15); calendarMonth = d.toLocaleDateString('en-CA').slice(0, 7); renderCalendar(); };
-	$('calendar-previous').addEventListener('click', () => shiftMonth(-1));
-	$('calendar-next').addEventListener('click', () => shiftMonth(1));
+	// In Canadian dollars. A skipped payment costs nothing
+	const calendar = monthCalendar({
+		month(from, to) {
+			const days = {};
+			let total = 0;
+			for (const [date, list] of Object.entries(dayPayments(from, to))) {
+				const amount = list.reduce((sum, { s, p }) => sum + Subscriptions.cadNow(s, p.date), 0);
+				total += amount;
+				days[date] = { amount, className: list.length && !amount ? 'skipped' : '', about: list.map(({ s, p }) => `${s.service} ${Subscriptions.money(p.amount, s.currency)}${p.skip ? ' (skipped)' : ''}`).join(', ') };
+			}
+			return { days, total: formatCad(total) };
+		},
+		details(date) {  // the day's payments, each one editable
+			const list = dayPayments(date, date)[date] || [];
+			return [el('div', { className: 'list-head' }, el('h2', { textContent: niceDate(date) })),
+				...(list.length ? list.map(({ s, p }) => paymentRow(s, p, true)) : [el('p', { className: 'muted', textContent: 'Nothing renews this day.' })])];
+		},
+	});
 
 	// ── Payments ─────────────────────────────────
 

@@ -2,13 +2,9 @@
 :where(html) { --brand: #86198f; }
 @media (prefers-color-scheme: dark) { :where(html) { --brand: #f0abfc; } }
 
-
 /* ── Subscriptions ────────────────────────── */
 
-.stats div { display: flex; flex-direction: column; }
-.stats .muted { font-size: 0.85rem; }
-.check { gap: 0.7rem; margin: 1.4rem 0 0.4rem; cursor: pointer; }
-.check input { width: 22px; height: 22px; }
+.check { margin: 1.4rem 0 0.4rem; }
 .tool select:disabled { opacity: 1; }
 #subscription-status:empty { display: none; }
 #custom-cycle-box .visually-hidden + select { margin-top: 1.9rem; }  /* lines up with Every */
@@ -24,9 +20,6 @@
 .tool .logo-buttons button { min-height: 38px; }
 
 /* A subscription in the list */
-.list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 1.6rem 0 0.3rem; }
-.list-head:first-child { margin-top: 0; }
-.list-head h2 { margin: 0; }
 .subscription { display: flex; align-items: center; gap: 0.8rem; padding: 0.65rem 0; border-top: 1px solid var(--pill-bg); }
 .subscription > div { flex: 1; min-width: 0; }
 .subscription b, .subscription .muted { display: block; overflow-wrap: anywhere; }
@@ -46,7 +39,6 @@
 .category-row { display: flex; gap: 0.5rem; }
 .category-row select { flex: 1; min-width: 0; }
 .category-row .new-category { flex: none; min-height: 48px; }
-.tool #category-emoji { text-align: center; font-size: 1.3rem; }
 @media (max-width: 600px) { .tool input[type="date"] { padding-left: 0.8rem; } .iso-date:not(.has-cal) > input { padding-right: 0.6rem; } }
 #subscription-form > fieldset { margin-top: 1rem; }
 .views:not(.sync-store) span { padding: 0 0.6rem; }
@@ -64,6 +56,3 @@
 .payment.is-skipped .amount { color: var(--text-muted); font-weight: 400; }
 #payment-status:empty { display: none; }
 .calendar .day.skipped .day-number { text-decoration: line-through; }  /* something was due, but skipped */
-@media (min-width: 600px) { .tool .calendar button.day { min-height: 64px; padding: 7px 8px; } }
-#calendar-day { margin-top: 1.2rem; }
-#calendar-day h2 { margin-bottom: 0.3rem; }
