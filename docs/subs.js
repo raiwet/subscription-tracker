@@ -246,3 +246,5 @@ const SUB = (function () {
 	return { TABLE, CHARGES, STORE, COLUMNS, CHARGE_COLUMNS, CURRENCIES, UNITS, num, cents, money, today, addDays, row, tidy, fromTable, chargesFrom, renewals, next, ended, gone,
 		startOf, priceOn, nowPrice, payment, payments, sig, cycleName, perMonth, rate, lastRate, cadOn, cadNow, domain, siteIcon, onDevice };
 })();
+// The clearer name, for the Spending Tracker, which loads this file too
+const Subscriptions = Object.assign({ signature: SUB.sig }, SUB);
