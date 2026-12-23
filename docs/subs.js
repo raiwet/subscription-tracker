@@ -3,7 +3,7 @@
 // Nothing here touches the page. The Spending Tracker loads this file too, to add
 // each renewal to your spending on the day it happens.
 // ═════════════════════════════════════════════
-const SUB = (function () {
+const Subscriptions = (function () {
 	const TABLE = 'Subscriptions', CHARGES = 'Subscription charges';
 	const STORE = 'subscription-tracker', RATES = 'currency-rates';
 
@@ -24,17 +24,17 @@ const SUB = (function () {
 	const CURRENCIES = ['CAD', 'USD', 'EUR', 'GBP', 'AUD', 'NZD', 'JPY', 'CHF', 'SEK', 'NOK', 'MXN', 'INR', 'CNY', 'HKD', 'SGD', 'KRW', 'BRL', 'ZAR'];
 	const UNITS = ['day', 'week', 'month', 'year'];
 
-	const num = v => {
+	const toNumber = v => {
 		const s = String(v === null || v === undefined ? '' : v).trim().replace(/[$\s]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.');
 		if (s === '') return '';
 		const n = Number(s);
 		return Number.isFinite(n) ? n : '';
 	};
-	const cents = n => Math.round(n * 100) / 100;
-	const pad = n => String(n).padStart(2, '0');
-	const iso = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+	const toCents = n => Math.round(n * 100) / 100;
+	const twoDigits = n => String(n).padStart(2, '0');
+	const toIso = d => `${d.getUTCFullYear()}-${twoDigits(d.getUTCMonth() + 1)}-${twoDigits(d.getUTCDate())}`;
 	const today = () => new Date().toLocaleDateString('en-CA');
-	const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); return iso(new Date(Date.UTC(y, m - 1, d) + n * 864e5)); };
+	const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); return toIso(new Date(Date.UTC(y, m - 1, d) + n * 864e5)); };
 
 	// Money in its own currency: $9.99 for Canadian dollars, US$15.99, €8.99
 	const formats = {};
@@ -45,7 +45,7 @@ const SUB = (function () {
 
 	// ── Rows in the Sheet ────────────────────────
 
-	const yes = v => v === true || /^(yes|true|1)$/i.test(String(v).trim());
+	const isYes = v => v === true || /^(yes|true|1)$/i.test(String(v).trim());
 	const json = v => v && (Array.isArray(v) ? v.length : Object.keys(v).length) ? JSON.stringify(v) : '';
 	const row = s => [s.id, s.service, s.company, s.website, s.category, s.amount, s.currency, s.cad, s.every, s.unit,
 		s.anchor, s.ends, s.toSpending ? 'Yes' : 'No', s.spendFrom, s.notes, s.start || '', s.archived ? 'Yes' : 'No', json(s.prices), json(s.edits), s.logo, s.logged];
@@ -53,17 +53,17 @@ const SUB = (function () {
 	const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
 	// Fills in what older subscriptions didn't have
-	function tidy(s) {
-		s.prices = (Array.isArray(s.prices) ? s.prices : []).filter(c => c && isDay(c.from) && num(c.amount) !== '').map(c => ({ from: c.from, amount: cents(num(c.amount)) })).sort((a, b) => a.from.localeCompare(b.from));
+	function tidy(subscription) {
+		subscription.prices = (Array.isArray(subscription.prices) ? subscription.prices : []).filter(c => c && isDay(c.from) && toNumber(c.amount) !== '').map(c => ({ from: c.from, amount: toCents(toNumber(c.amount)) })).sort((a, b) => a.from.localeCompare(b.from));
 		const edits = {};
-		for (const [d, e] of Object.entries(s.edits && typeof s.edits === 'object' ? s.edits : {})) {
+		for (const [d, e] of Object.entries(subscription.edits && typeof subscription.edits === 'object' ? subscription.edits : {})) {
 			if (!isDay(d) || !e) continue;
-			edits[d] = { amount: num(e.amount) === '' ? '' : cents(num(e.amount)), cad: num(e.cad) === '' ? '' : cents(num(e.cad)), skip: !!e.skip, note: String(e.note || '') };
+			edits[d] = { amount: toNumber(e.amount) === '' ? '' : toCents(toNumber(e.amount)), cad: toNumber(e.cad) === '' ? '' : toCents(toNumber(e.cad)), skip: !!e.skip, note: String(e.note || '') };
 		}
-		s.edits = edits;
-		s.archived = !!s.archived;
-		s.start = isDay(s.start || '') ? s.start : '';
-		return s;
+		subscription.edits = edits;
+		subscription.archived = !!subscription.archived;
+		subscription.start = isDay(subscription.start || '') ? subscription.start : '';
+		return subscription;
 	}
 
 	function fromTable(table) {
@@ -72,19 +72,19 @@ const SUB = (function () {
 		const at = {};
 		table.headers.forEach((name, i) => { at[name] = i; });
 		const get = (r, name) => at[name] === undefined || r[at[name]] === null ? '' : r[at[name]];
-		const day = v => /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0, 10) : '';
-		for (const r of table.rows) {
-			const id = String(get(r, 'Subscription ID')).trim(), amount = num(get(r, 'Amount')), anchor = day(get(r, 'Renews on'));
+		const toDay = v => /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0, 10) : '';
+		for (const cells of table.rows) {
+			const id = String(get(cells, 'Subscription ID')).trim(), amount = toNumber(get(cells, 'Amount')), anchor = toDay(get(cells, 'Renews on'));
 			if (!id || amount === '' || !anchor) continue;
-			const unit = String(get(r, 'Unit')).trim().toLowerCase(), currency = String(get(r, 'Currency')).trim().toUpperCase();
+			const unit = String(get(cells, 'Unit')).trim().toLowerCase(), currency = String(get(cells, 'Currency')).trim().toUpperCase();
 			subs[id] = {
-				id, service: String(get(r, 'Service')).trim(), company: String(get(r, 'Company')).trim(), website: String(get(r, 'Website')).trim(),
-				category: String(get(r, 'Category')).trim(), amount: cents(amount), currency: CURRENCIES.includes(currency) ? currency : 'CAD',
-				cad: num(get(r, 'CAD amount')) === '' ? '' : cents(num(get(r, 'CAD amount'))),
-				every: Math.max(1, Math.round(num(get(r, 'Every')) || 1)), unit: UNITS.includes(unit) ? unit : 'month',
-				anchor, ends: day(get(r, 'Ends on')), toSpending: yes(get(r, 'Add to spending')), spendFrom: day(get(r, 'Spending from')),
-				notes: String(get(r, 'Notes')).trim(), start: day(get(r, 'Started on')), archived: yes(get(r, 'Archived')),
-				prices: parse(get(r, 'Price changes'), []), edits: parse(get(r, 'Payment changes'), {}), logo: String(get(r, 'Logo')).startsWith('data:image/') ? String(get(r, 'Logo')) : '', logged: String(get(r, 'Logged')),
+				id, service: String(get(cells, 'Service')).trim(), company: String(get(cells, 'Company')).trim(), website: String(get(cells, 'Website')).trim(),
+				category: String(get(cells, 'Category')).trim(), amount: toCents(amount), currency: CURRENCIES.includes(currency) ? currency : 'CAD',
+				cad: toNumber(get(cells, 'CAD amount')) === '' ? '' : toCents(toNumber(get(cells, 'CAD amount'))),
+				every: Math.max(1, Math.round(toNumber(get(cells, 'Every')) || 1)), unit: UNITS.includes(unit) ? unit : 'month',
+				anchor, ends: toDay(get(cells, 'Ends on')), toSpending: isYes(get(cells, 'Add to spending')), spendFrom: toDay(get(cells, 'Spending from')),
+				notes: String(get(cells, 'Notes')).trim(), start: toDay(get(cells, 'Started on')), archived: isYes(get(cells, 'Archived')),
+				prices: parse(get(cells, 'Price changes'), []), edits: parse(get(cells, 'Payment changes'), {}), logo: String(get(cells, 'Logo')).startsWith('data:image/') ? String(get(cells, 'Logo')) : '', logged: String(get(cells, 'Logged')),
 			};
 			tidy(subs[id]);
 		}
@@ -107,13 +107,13 @@ const SUB = (function () {
 	// Every renewal is counted from one date on the cycle (the anchor), so a monthly one
 	// on the 31st renews on the last day of shorter months and back on the 31st after.
 
-	function nth(s, k) {
+	function nthDate(s, k) {
 		const [y, m, d] = s.anchor.split('-').map(Number);
-		if (s.unit === 'day' || s.unit === 'week') return iso(new Date(Date.UTC(y, m - 1, d) + k * s.every * (s.unit === 'week' ? 7 : 1) * 864e5));
+		if (s.unit === 'day' || s.unit === 'week') return toIso(new Date(Date.UTC(y, m - 1, d) + k * s.every * (s.unit === 'week' ? 7 : 1) * 864e5));
 		const months = (m - 1) + k * s.every * (s.unit === 'year' ? 12 : 1);
 		const yy = y + Math.floor(months / 12), mm = ((months % 12) + 12) % 12;
 		const last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
-		return `${yy}-${pad(mm + 1)}-${pad(Math.min(d, last))}`;
+		return `${yy}-${twoDigits(mm + 1)}-${twoDigits(Math.min(d, last))}`;
 	}
 	const cycleDays = s => s.every * { day: 1, week: 7, month: 30.44, year: 365.25 }[s.unit];
 	const span = (a, b) => (Date.UTC(...b.split('-').map((v, i) => i === 1 ? v - 1 : +v)) - Date.UTC(...a.split('-').map((v, i) => i === 1 ? v - 1 : +v))) / 864e5;
@@ -125,7 +125,7 @@ const SUB = (function () {
 		if (!after || upTo <= after) return out;
 		let k = Math.floor(span(s.anchor, after) / cycleDays(s)) - 2;
 		for (let guard = 0; guard < 2000; guard++, k++) {
-			const d = nth(s, k);
+			const d = nthDate(s, k);
 			if (d > upTo) break;
 			if (d > after) out.push(d);
 		}
@@ -135,7 +135,7 @@ const SUB = (function () {
 	function next(s, from = today()) {
 		let k = Math.floor(span(s.anchor, from) / cycleDays(s)) - 2;
 		for (let guard = 0; guard < 2000; guard++, k++) {
-			const d = nth(s, k);
+			const d = nthDate(s, k);
 			if (d >= from) return s.ends && d > s.ends ? '' : d;
 		}
 		return '';
@@ -171,7 +171,7 @@ const SUB = (function () {
 		return renewals(s, after, to).map(d => payment(s, d));
 	}
 	// What a payment was, in short, to tell if it changed after going into your spending
-	const sig = p => `${p.skip ? 'skip' : p.amount}|${p.cad}|${p.note}`;
+	const signature = p => `${p.skip ? 'skip' : p.amount}|${p.cad}|${p.note}`;
 
 	// How often, in words
 	function cycleName(s) {
@@ -222,7 +222,7 @@ const SUB = (function () {
 		if (p.skip) return 0;
 		if (s.currency === 'CAD') return p.amount;
 		if (p.cad !== '') return p.cad;
-		return cents(p.amount * await rate(s.currency, date));
+		return toCents(p.amount * await rate(s.currency, date));
 	}
 	// The same, straight away, from the newest rate on hand (0 if there isn't one yet);
 	// with no date, the next payment
@@ -231,7 +231,7 @@ const SUB = (function () {
 		if (p.skip) return 0;
 		if (s.currency === 'CAD') return p.amount;
 		if (p.cad !== '') return p.cad;
-		return cents(p.amount * lastRate(s.currency));
+		return toCents(p.amount * lastRate(s.currency));
 	}
 
 	// ── The site icon for a web address ──────────
@@ -243,8 +243,6 @@ const SUB = (function () {
 		try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch (e) { return null; }
 	}
 
-	return { TABLE, CHARGES, STORE, COLUMNS, CHARGE_COLUMNS, CURRENCIES, UNITS, num, cents, money, today, addDays, row, tidy, fromTable, chargesFrom, renewals, next, ended, gone,
-		startOf, priceOn, nowPrice, payment, payments, sig, cycleName, perMonth, rate, lastRate, cadOn, cadNow, domain, siteIcon, onDevice };
+	return { TABLE, CHARGES, STORE, COLUMNS, CHARGE_COLUMNS, CURRENCIES, UNITS, toNumber, toCents, money, today, addDays, row, tidy, fromTable, chargesFrom, renewals, next, ended, gone,
+		startOf, priceOn, nowPrice, payment, payments, signature, cycleName, perMonth, rate, lastRate, cadOn, cadNow, domain, siteIcon, onDevice };
 })();
-// The clearer name, for the Spending Tracker, which loads this file too
-const Subscriptions = Object.assign({ signature: SUB.sig }, SUB);

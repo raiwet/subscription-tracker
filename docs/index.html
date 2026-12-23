@@ -63,27 +63,27 @@
 			</div>
 
 			<section id="view-list" class="side-split">
-				<dl class="stats big" id="glance"></dl>
-				<div class="row"><button type="button" class="main" id="add">Add a subscription</button></div>
-				<div id="list"></div>
-				<div class="side" id="side">
+				<dl class="stats big" id="summary-stats"></dl>
+				<div class="row"><button type="button" class="main" id="add-subscription">Add a subscription</button></div>
+				<div id="active-list"></div>
+				<div class="side" id="category-side">
 					<h2>By category</h2>
 					<p class="muted per-month">Each month</p>
-					<div class="bars" id="by-cat"></div>
+					<div class="bars" id="by-category"></div>
 				</div>
 			</section>
 
 			<!-- ── Calendar ────────────────────────── -->
 			<section id="view-calendar" hidden>
 				<div class="month-nav">
-					<button type="button" class="icon-btn" id="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-					<h2 id="cal-title"></h2>
-					<button type="button" class="icon-btn" id="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-					<span class="amount" id="cal-total"></span>
+					<button type="button" class="icon-btn" id="calendar-previous" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+					<h2 id="calendar-title"></h2>
+					<button type="button" class="icon-btn" id="calendar-next" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+					<span class="amount" id="calendar-total"></span>
 				</div>
-				<div class="calendar" id="cal" role="grid"></div>
+				<div class="calendar" id="calendar" role="grid"></div>
 				<p class="muted calendar-key"><span>Tap a day to see what renews.</span><span class="heat-key" aria-hidden="true">Less <i style="--heat: 0%"></i><i style="--heat: 15%"></i><i style="--heat: 30%"></i><i style="--heat: 50%"></i><i style="--heat: 70%"></i> More</span></p>
-				<div id="cal-day"></div>
+				<div id="calendar-day"></div>
 			</section>
 
 			<!-- ── Archived ────────────────────────── -->
@@ -106,9 +106,9 @@
 			</div>
 
 			<!-- ── A subscription ──────────────────── -->
-			<dialog id="sub-dialog" aria-labelledby="sub-title">
-				<div class="dialog-head"><h2 id="sub-title">New subscription</h2><button type="button" data-close>Cancel</button></div>
-				<form class="dialog-body" id="sub-form" novalidate>
+			<dialog id="subscription-dialog" aria-labelledby="subscription-title">
+				<div class="dialog-head"><h2 id="subscription-title">New subscription</h2><button type="button" data-close>Cancel</button></div>
+				<form class="dialog-body" id="subscription-form" novalidate>
 					<div class="pair stack-on-phone">
 						<div><label for="service">Service</label><input id="service" type="text" autocomplete="off" maxlength="60" placeholder="Netflix, iCloud+"></div>
 						<div><label for="company">Company <span class="muted">(optional)</span></label><input id="company" type="text" list="companies" autocomplete="off" maxlength="60" placeholder="Apple"></div>
@@ -127,9 +127,9 @@
 						<div><label for="amount">Amount</label><input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
 						<div><label for="currency">Currency</label><select id="currency"></select></div>
 					</div>
-					<div id="cad-box" hidden>
-						<label for="cad">Charged in Canadian dollars <span class="muted">(optional)</span></label>
-						<div class="money"><span aria-hidden="true">$</span><input id="cad" type="text" inputmode="decimal" autocomplete="off"></div>
+					<div id="cad-amount-box" hidden>
+						<label for="cad-amount">Charged in Canadian dollars <span class="muted">(optional)</span></label>
+						<div class="money"><span aria-hidden="true">$</span><input id="cad-amount" type="text" inputmode="decimal" autocomplete="off"></div>
 						<p class="field-note muted" id="cad-note"></p>
 					</div>
 					<fieldset>
@@ -141,61 +141,61 @@
 							<label><input type="radio" name="cycle" value="custom"><span>Custom</span></label>
 						</div>
 					</fieldset>
-					<div class="pair" id="custom-box" hidden>
-						<div><label for="every">Every</label><input id="every" type="number" min="1" max="99" step="1" inputmode="numeric" value="1"></div>
-						<div><label class="visually-hidden" for="unit">Unit</label><select id="unit" aria-label="Unit"><option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option></select></div>
+					<div class="pair" id="custom-cycle-box" hidden>
+						<div><label for="cycle-count">Every</label><input id="cycle-count" type="number" min="1" max="99" step="1" inputmode="numeric" value="1"></div>
+						<div><label class="visually-hidden" for="cycle-unit">Unit</label><select id="cycle-unit" aria-label="Unit"><option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option></select></div>
 					</div>
-					<div id="price-from-box" hidden>
-						<label for="price-from">New price starts</label>
-						<input id="price-from" type="date">
+					<div id="new-price-date-box" hidden>
+						<label for="new-price-date">New price starts</label>
+						<input id="new-price-date" type="date">
 						<p class="field-note muted">Payments before this keep the old price.</p>
 					</div>
 					<div class="pair">
-						<div><label for="anchor">Next renewal</label><input id="anchor" type="date"></div>
-						<div><label for="start">Started <span class="muted">(optional)</span></label><input id="start" type="date"></div>
+						<div><label for="next-renewal">Next renewal</label><input id="next-renewal" type="date"></div>
+						<div><label for="start-date">Started <span class="muted">(optional)</span></label><input id="start-date" type="date"></div>
 					</div>
-					<div><label for="ends">Ends on <span class="muted">(optional)</span></label><input id="ends" type="date"></div>
-					<div><label for="category">Category</label><div class="category-row"><select id="category"></select><button type="button" class="new-category" id="new-cat" aria-label="New category">+ New</button></div></div>
+					<div><label for="end-date">Ends on <span class="muted">(optional)</span></label><input id="end-date" type="date"></div>
+					<div><label for="category">Category</label><div class="category-row"><select id="category"></select><button type="button" class="new-category" id="new-category" aria-label="New category">+ New</button></div></div>
 					<label class="check"><input type="checkbox" id="to-spending" checked><span>Add each renewal to the <a href="/spending-tracker/" target="_blank" rel="noopener">Spending Tracker</a></span></label>
 					<div><label for="notes">Notes <span class="muted">(optional)</span></label><textarea id="notes" rows="2" maxlength="400"></textarea></div>
-					<div id="pay-box" hidden>
+					<div id="payments-box" hidden>
 						<h3>Payments</h3>
 						<p class="muted field-note" style="margin-top: 0 !important">Tap a payment to change it, like a discount or a month you weren't charged.</p>
-						<div id="pay-list"></div>
-						<div class="row"><button type="button" id="pay-more" hidden>Show all</button></div>
+						<div id="payments-list"></div>
+						<div class="row"><button type="button" id="payments-more" hidden>Show all</button></div>
 					</div>
-					<p class="muted" id="sub-status" role="status"></p>
-					<div class="row"><button class="main" id="sub-go">Add</button><button type="button" id="archive" hidden>Archive</button><button type="button" id="delete" hidden>Delete</button></div>
+					<p class="muted" id="subscription-status" role="status"></p>
+					<div class="row"><button class="main" id="subscription-save">Add</button><button type="button" id="archive" hidden>Archive</button><button type="button" id="delete" hidden>Delete</button></div>
 					<datalist id="companies"></datalist>
 				</form>
 			</dialog>
 
 			<!-- ── One payment ─────────────────────── -->
-			<dialog id="pay-dialog" aria-labelledby="pay-title">
-				<div class="dialog-head"><h2 id="pay-title">Payment</h2><button type="button" data-close>Cancel</button></div>
-				<form class="dialog-body" id="pay-form" novalidate>
-					<p class="muted" id="pay-about"></p>
-					<label class="check"><input type="checkbox" id="pay-skip"><span>Not charged this time</span></label>
-					<div id="pay-fields">
-						<div><label for="pay-amount" id="pay-amount-label">Amount</label><input id="pay-amount" type="text" inputmode="decimal" autocomplete="off"></div>
-						<div id="pay-cad-box" hidden style="margin-top: 1rem"><label for="pay-cad">Charged in Canadian dollars <span class="muted">(optional)</span></label><div class="money"><span aria-hidden="true">$</span><input id="pay-cad" type="text" inputmode="decimal" autocomplete="off"></div></div>
+			<dialog id="payment-dialog" aria-labelledby="payment-title">
+				<div class="dialog-head"><h2 id="payment-title">Payment</h2><button type="button" data-close>Cancel</button></div>
+				<form class="dialog-body" id="payment-form" novalidate>
+					<p class="muted" id="payment-about"></p>
+					<label class="check"><input type="checkbox" id="payment-skipped"><span>Not charged this time</span></label>
+					<div id="payment-fields">
+						<div><label for="payment-amount" id="payment-amount-label">Amount</label><input id="payment-amount" type="text" inputmode="decimal" autocomplete="off"></div>
+						<div id="payment-cad-box" hidden style="margin-top: 1rem"><label for="payment-cad">Charged in Canadian dollars <span class="muted">(optional)</span></label><div class="money"><span aria-hidden="true">$</span><input id="payment-cad" type="text" inputmode="decimal" autocomplete="off"></div></div>
 					</div>
-					<div><label for="pay-note">Note <span class="muted">(optional)</span></label><input id="pay-note" type="text" autocomplete="off" maxlength="80" placeholder="50% off, free month"></div>
-					<p class="muted" id="pay-status" role="status"></p>
-					<div class="row"><button class="main" id="pay-go">Save</button><button type="button" id="pay-reset" hidden>Back to the regular price</button></div>
+					<div><label for="payment-note">Note <span class="muted">(optional)</span></label><input id="payment-note" type="text" autocomplete="off" maxlength="80" placeholder="50% off, free month"></div>
+					<p class="muted" id="payment-status" role="status"></p>
+					<div class="row"><button class="main" id="payment-save">Save</button><button type="button" id="payment-reset" hidden>Back to the regular price</button></div>
 				</form>
 			</dialog>
 
 			<!-- ── A new category ──────────────────── -->
-			<dialog id="cat-dialog" aria-labelledby="cat-title">
-				<div class="dialog-head"><h2 id="cat-title">New category</h2><button type="button" data-close>Cancel</button></div>
-				<form class="dialog-body" id="cat-form" novalidate>
+			<dialog id="category-dialog" aria-labelledby="category-title">
+				<div class="dialog-head"><h2 id="category-title">New category</h2><button type="button" data-close>Cancel</button></div>
+				<form class="dialog-body" id="category-form" novalidate>
 					<div class="category-fields">
-						<div><label for="cat-emoji">Emoji</label><input id="cat-emoji" type="text" autocomplete="off" maxlength="16" placeholder="🏷️"></div>
-						<div><label for="cat-name">Name</label><input id="cat-name" type="text" autocomplete="off" maxlength="30"></div>
+						<div><label for="category-emoji">Emoji</label><input id="category-emoji" type="text" autocomplete="off" maxlength="16" placeholder="🏷️"></div>
+						<div><label for="category-name">Name</label><input id="category-name" type="text" autocomplete="off" maxlength="30"></div>
 					</div>
-					<p class="muted" id="cat-status" role="status">It's added to the Spending Tracker's categories too.</p>
-					<div class="row"><button class="main" id="cat-go">Add</button></div>
+					<p class="muted" id="category-status" role="status">It's added to the Spending Tracker's categories too.</p>
+					<div class="row"><button class="main" id="category-save">Add</button></div>
 				</form>
 			</dialog>
 
@@ -208,8 +208,8 @@
 					<p class="muted">Use the same Sheet as the Spending Tracker, so renewals can go into your spending. The <button type="button" class="link" data-open-guide>Guide</button> shows how.</p>
 					<div class="row" id="use-spending-row" hidden style="margin-top: 0.6rem"><button type="button" id="use-spending">Use the Spending Tracker's Sheet</button></div>
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
-					<div><label for="url">Script address</label><input id="url" data-copy type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-					<div><label for="key">Key</label><input id="key" data-copy type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="sheet-url">Script address</label><input id="sheet-url" data-copy type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="sheet-key">Key</label><input id="sheet-key" data-copy type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
 					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
 					<p class="muted" id="connect-status" role="status"></p>
