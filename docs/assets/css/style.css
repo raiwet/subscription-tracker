@@ -1,4 +1,6 @@
 /* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+@layer tool {  /* after the shared layers, before states (see tool.css) */
+
 :where(html) { --brand: #86198f; }
 @media (prefers-color-scheme: dark) { :where(html) { --brand: #f0abfc; } }
 
@@ -56,3 +58,5 @@
 .payment.is-skipped .amount { color: var(--text-muted); font-weight: 400; }
 #payment-status:empty { display: none; }
 .calendar .day.skipped .day-number { text-decoration: line-through; }  /* something was due, but skipped */
+
+}
