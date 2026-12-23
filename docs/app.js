@@ -93,7 +93,7 @@
 	// Your own upload, or the website's icon, or the service's first letter if neither is there
 
 	function logo(s, big) {
-		const box = el('span', { className: 'sub-logo' + (big ? ' big' : '') });
+		const box = el('span', { className: 'subscription-logo' + (big ? ' big' : '') });
 		box.setAttribute('aria-hidden', 'true');
 		const letter = () => { box.classList.remove('has-img'); box.replaceChildren((s.service || '?').trim().charAt(0).toUpperCase() || '?'); };
 		const src = s.logo || SUB.siteIcon(s.website);
@@ -122,13 +122,13 @@
 		pencil.addEventListener('click', () => openSub(s.id));
 		const over = SUB.gone(s), nxt = over ? '' : SUB.next(s);
 		const about = [s.company && s.company !== s.service ? s.company : '', s.category ? `${emojiOf(s.category)} ${s.category}` : '', SUB.cycleName(s)].filter(Boolean).join(' · ');
-		const price = el('span', { className: 'amt', textContent: SUB.money(over ? SUB.nowPrice(s) : SUB.payment(s, nxt || today()).amount, s.currency) });
+		const price = el('span', { className: 'amount', textContent: SUB.money(over ? SUB.nowPrice(s) : SUB.payment(s, nxt || today()).amount, s.currency) });
 		const inCad = s.currency === 'CAD' ? null : SUB.cadNow(s);
 		const soon = nxt && (new Date(nxt + 'T12:00') - new Date(today() + 'T12:00')) / 864e5 < 3;
-		return el('div', { className: 'sub' + (over ? ' is-ended' : '') },
+		return el('div', { className: 'subscription' + (over ? ' is-ended' : '') },
 			logo(s),
 			el('div', {}, el('b', { textContent: s.service }), el('span', { className: 'muted', textContent: about })),
-			el('div', { className: 'when' }, price,
+			el('div', { className: 'price-and-date' }, price,
 				...(inCad ? [el('span', { className: 'muted', textContent: `≈ ${cad(inCad)}` })] : []),
 				el('span', { className: 'muted' + (soon ? ' soon' : ''), textContent: over ? (s.ends ? `${s.archived ? 'Archived' : 'Ended'} ${niceDate(s.ends)}` : 'Archived') : nxt ? whenText(nxt) : '' }),
 				...(!over && s.ends ? [el('span', { className: 'muted', textContent: `Ends ${niceDate(s.ends)}` })] : []),
@@ -173,8 +173,8 @@
 		const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
 		$('side').hidden = !cats.length;
 		$('by-cat').replaceChildren(...cats.map(([name, v]) => el('div', { className: 'bar-row' },
-			el('span', { className: 'emo', textContent: emojiOf(name) }),
-			el('div', {}, el('div', { className: 'bar-top' }, el('span', { textContent: name }), el('span', { className: 'amt', textContent: cad(v) })),
+			el('span', { className: 'emoji', textContent: emojiOf(name) }),
+			el('div', {}, el('div', { className: 'bar-label' }, el('span', { textContent: name }), el('span', { className: 'amount', textContent: cad(v) })),
 				el('div', { className: 'meter' }, el('span', { style: `width: ${cats[0][1] ? v / cats[0][1] * 100 : 0}%` }))))));
 
 		$('companies').replaceChildren(...[...new Set(all.map(s => s.company).filter(Boolean))].map(c => el('option', { value: c })));
@@ -220,15 +220,15 @@
 		const cost = {};
 		for (const [d, list] of Object.entries(byDay)) cost[d] = list.reduce((sum, { s, p }) => sum + (p.skip ? 0 : SUB.cadNow(s, p.date)), 0);
 		const top = Math.max(0, ...Object.values(cost));
-		const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => el('span', { className: 'dow', textContent: d }));
-		for (let i = 0; i < lead; i++) cells.push(el('span', { className: 'day out' }));
+		const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => el('span', { className: 'weekday', textContent: d }));
+		for (let i = 0; i < lead; i++) cells.push(el('span', { className: 'day blank' }));
 		for (let n = 1; n <= days; n++) {
 			const d = `${calMonth}-${String(n).padStart(2, '0')}`, list = byDay[d] || [];
 			for (const { s, p } of list) total += SUB.cadNow(s, p.date);
 			// A heat map: just the date, darker the more renews that day (tap it for the details)
 			const c = cost[d] || 0, heat = c && top ? Math.round(12 + 58 * Math.sqrt(c / top)) : 0;  // square root, so small days still show
 			const b = el('button', { type: 'button', className: 'day' + (d === today() ? ' today' : '') + (d === calPicked ? ' picked' : '') + (heat > 45 ? ' hot' : '') + (list.length && !c ? ' skipped' : '') },
-				el('span', { className: 'n', textContent: n }));
+				el('span', { className: 'day-number', textContent: n }));
 			b.style.setProperty('--heat', heat + '%');
 			b.setAttribute('aria-label', `${niceDate(d)}: ${list.length ? list.map(({ s, p }) => `${s.service} ${SUB.money(p.amount, s.currency)}${p.skip ? ' (skipped)' : ''}`).join(', ') : 'nothing'}`);
 			b.addEventListener('click', () => { calPicked = calPicked === d ? '' : d; renderCal(); });  // tap again to close
@@ -255,9 +255,9 @@
 		pencil.setAttribute('aria-label', `Change the ${niceDate(p.date)} payment${withName ? ' for ' + s.service : ''}`);
 		pencil.addEventListener('click', () => openPay(s.id, p.date));
 		const label = withName ? s.service : niceDate(p.date) + (p.date === today() ? ' (today)' : '');
-		const amt = el('span', { className: 'amt', textContent: p.skip ? 'Not charged' : SUB.money(p.amount, s.currency) });
-		if (!p.skip && p.amount !== p.regular) amt.append(el('span', { className: 'was', textContent: SUB.money(p.regular, s.currency) }));
-		return el('div', { className: 'pay' + (p.date > today() ? ' is-future' : '') + (p.skip ? ' is-skip' : '') },
+		const amt = el('span', { className: 'amount', textContent: p.skip ? 'Not charged' : SUB.money(p.amount, s.currency) });
+		if (!p.skip && p.amount !== p.regular) amt.append(el('span', { className: 'usual-price', textContent: SUB.money(p.regular, s.currency) }));
+		return el('div', { className: 'payment' + (p.date > today() ? ' is-future' : '') + (p.skip ? ' is-skipped' : '') },
 			...(withName ? [logo(s)] : []),
 			el('div', {}, el('b', { textContent: label }), ...(p.note || (p.cad !== '' && s.currency !== 'CAD') ? [el('span', { className: 'muted', textContent: [p.note, p.cad !== '' && s.currency !== 'CAD' ? `${cad(p.cad)} charged` : ''].filter(Boolean).join(' · ') })] : [])),
 			amt, pencil);
