@@ -7,9 +7,8 @@
 
 .stats div { display: flex; flex-direction: column; }
 .stats .muted { font-size: 0.85rem; }
-.tool label.check { display: flex; align-items: center; gap: 0.7rem; margin: 1.4rem 0 0.4rem; font-weight: 400; cursor: pointer; }
-.check a { color: inherit; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
-.check input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--brand); }
+.check { gap: 0.7rem; margin: 1.4rem 0 0.4rem; cursor: pointer; }
+.check input { width: 22px; height: 22px; }
 .tool select:disabled { opacity: 1; }
 #subscription-status:empty { display: none; }
 #custom-cycle-box .visually-hidden + select { margin-top: 1.9rem; }  /* lines up with Every */
@@ -21,7 +20,7 @@
 .subscription-logo.big { width: 48px; height: 48px; border-radius: 12px; font-size: 1.3rem; }
 .logo-row { display: flex; align-items: center; gap: 0.7rem; }
 .logo-row input { flex: 1; min-width: 0; }
-.logo-buttons { margin: 0.6rem 0 0 !important; }
+.logo-buttons { margin: 0.6rem 0 0; }
 .tool .logo-buttons button { min-height: 38px; }
 
 /* A subscription in the list */
@@ -38,7 +37,7 @@
 .subscription .soon { color: var(--brand); font-weight: 600; }
 
 /* By category */
-.per-month { margin: -0.4rem 0 0.4rem !important; font-size: 0.9rem; }
+.per-month { margin: -0.4rem 0 0.4rem; }
 .side h2 { margin-top: 2rem; }
 @media (min-width: 960px) { .side h2 { margin-top: 0; } }
 @media (max-width: 600px) { .pair.stack-on-phone { grid-template-columns: 1fr; } }
@@ -46,12 +45,12 @@
 /* Category: the list, with + New beside it */
 .category-row { display: flex; gap: 0.5rem; }
 .category-row select { flex: 1; min-width: 0; }
-.tool .category-row .new-category { flex: none; min-height: 48px; padding: 0 1rem; border: 2px dashed var(--brand); background: none; font-weight: 500; }
+.category-row .new-category { flex: none; min-height: 48px; }
 .tool #category-emoji { text-align: center; font-size: 1.3rem; }
-@media (max-width: 600px) { .tool input[type="date"] { padding: 0 0.6rem 0 0.8rem; } }
+@media (max-width: 600px) { .tool input[type="date"] { padding-left: 0.8rem; } .iso-date:not(.has-cal) > input { padding-right: 0.6rem; } }
 #subscription-form > fieldset { margin-top: 1rem; }
-.views span { min-height: 40px; padding: 0 0.6rem; border: 0; font-weight: 500; transition: background-color 0.15s, color 0.15s; }
-@media (min-width: 960px) { .views { display: inline-grid; grid-template-columns: repeat(3, 9.5rem); } }
+.views:not(.sync-store) span { padding: 0 0.6rem; }
+@media (min-width: 960px) { .views:not(.sync-store) { grid-template-columns: repeat(3, 9.5rem); } }
 #view-archived > p:first-child { margin-top: 0; }
 
 /* Payments in the form */
