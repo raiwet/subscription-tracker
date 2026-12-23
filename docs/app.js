@@ -668,7 +668,7 @@
 		$('use-spending-row').hidden = !other || (other.url === D.settings.url && other.key === D.settings.key);
 		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && SY.problem && SY.problem !== 'offline' ? ' trouble' : '');
 		$('sheet-state-text').textContent = !on ? 'Not connected' : SY.problem === 'key' ? 'Key not accepted' : SY.problem && SY.problem !== 'offline' ? 'Connected, but not syncing' : SY.problem === 'offline' ? 'Connected, offline for now' : 'Sync is on';
-		$('connect-status').textContent = message !== undefined ? message : on ? $('sync').textContent : 'Paste in the address and key from setting up sync, then tap Save. The Guide shows how.';
+		$('connect-status').textContent = message !== undefined ? message : on ? $('sync-status').textContent : 'Paste in the address and key from setting up sync, then tap Save. The Guide shows how.';
 	}
 	function fillConnection() {
 		$('url').value = D.settings.url;
@@ -696,7 +696,7 @@
 		editingSheet = false;
 		showConnection('Connecting…');
 		await sync();
-		showConnection(SY.problem ? $('sync').textContent : done);
+		showConnection(SY.problem ? $('sync-status').textContent : done);
 	}
 	$('connect').addEventListener('click', async () => {
 		const url = $('url').value.trim(), key = $('key').value.trim();
@@ -725,14 +725,14 @@
 	$('copy-script').addEventListener('click', async () => {
 		const button = $('copy-script');
 		try {
-			const text = fetch('/assets/js/projects/2026-12/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
+			const text = fetch('/assets/js/projects/2026-12b/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
 			// Safari needs the copy to start right at the tap, so it's given the download to wait for
 			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
 			else await navigator.clipboard.writeText(await text);
 			button.textContent = 'Copied';
 		} catch (e) {
 			button.textContent = 'Couldn\u2019t copy';
-			open('/assets/js/projects/2026-12/sheet-script.gs', '_blank', 'noopener');
+			open('/assets/js/projects/2026-12b/sheet-script.gs', '_blank', 'noopener');
 		}
 		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
 	});
