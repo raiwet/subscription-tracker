@@ -1,5 +1,5 @@
 (function () {
-	const { $, el, newId, niceDate, monthName, pencilButton, say, formProblem, connectionSettings, downloadCsv, keepSyncing } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, niceDate, monthName, pencilButton, say, askDelete, formProblem, connectionSettings, downloadCsv, keepSyncing } = Tracker;  // the parts every tracker shares
 	const today = Subscriptions.today;
 	const formatCad = n => Subscriptions.money(n, 'CAD');
 
@@ -505,17 +505,12 @@
 	$('delete').addEventListener('click', () => {
 		const subscription = data.subs[editing];
 		if (!subscription) return;
-		delete data.subs[subscription.id];
-		queue({ type: 'delete', id: subscription.id });
-		$('subscription-dialog').close();
-		render();
-		sync();
-		say(`Deleted ${subscription.service}. What's already in your spending stays.`, () => {
-			data.subs[subscription.id] = subscription;
-			queue({ type: 'save', id: subscription.id });
-			render();
-			sync();
-			say(`${subscription.service} is back.`);
+		const change = type => { queue({ type, id: subscription.id }); render(); sync(); };
+		askDelete('subscription', {
+			name: subscription.service,
+			text: 'What\u2019s already in your spending stays.',
+			remove: () => { delete data.subs[subscription.id]; $('subscription-dialog').close(); change('delete'); },
+			restore: () => { data.subs[subscription.id] = subscription; change('save'); },
 		});
 	});
 
