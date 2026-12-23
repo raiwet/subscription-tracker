@@ -32,8 +32,8 @@ serves the page.
 
 ## Works with the Spending Tracker
 
-- It loads `/spending-tracker/spending.js` for the categories, which both tools share.
-- The Spending Tracker loads `/subscription-tracker/subs.js` to add each renewal to
+- It loads `/spending-tracker/assets/js/spending.js` for the categories, which both tools share.
+- The Spending Tracker loads `/subscription-tracker/assets/js/subscriptions.js` to add each renewal to
   your spending, and notes the last one it added in the Sheet's "Subscription charges"
   tab, so a renewal you delete there isn't added again.
 - Exchange rates come from the Bank of Canada's Valet API, with the European Central
