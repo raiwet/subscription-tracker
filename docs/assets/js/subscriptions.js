@@ -240,7 +240,7 @@ const Subscriptions = (function () {
 
 	// What the Subscription Tracker has saved on this device, if it's been used here
 	function onDevice() {
-		try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch (e) { return null; }
+		try { return JSON.parse(ToolStore.get(STORE)) || null; } catch (e) { return null; }
 	}
 
 	return { TABLE, CHARGES, STORE, COLUMNS, CHARGE_COLUMNS, CURRENCIES, UNITS, toNumber, toCents, money, today, addDays, row, tidy, fromTable, chargesFrom, renewals, next, ended, gone,

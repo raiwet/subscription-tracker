@@ -1,4 +1,4 @@
-(function () {
+Tracker.start(function () {
 	const { $, el, newId, niceDate, pencilButton, saved, saveRows, replaceRows, deleteRows, view, say, askDelete, formProblem, connectionSettings, downloadCsv, keepSyncing, monthCalendar } = Tracker;  // the parts every tracker shares
 	const today = Subscriptions.today;
 	const formatCad = n => Subscriptions.money(n, 'CAD');
@@ -11,7 +11,7 @@
 	for (const s of Object.values(data.subs)) Subscriptions.tidy(s);
 
 	// The Spending Tracker on this device, for its categories and its Sheet
-	const spending = () => { try { return JSON.parse(localStorage.getItem('spending-tracker')) || {}; } catch (e) { return {}; } };
+	const spending = () => { try { return JSON.parse(ToolStore.get('spending-tracker')) || {}; } catch (e) { return {}; } };
 	function categories() {
 		const list = data.categories.length ? data.categories : (spending().categories || Spending.STARTERS);
 		return list.slice().sort((a, b) => Spending.alpha(a.name, b.name));
@@ -498,12 +498,12 @@
 			queue({ type: 'categories', id: 'categories' });
 			// The Spending Tracker on this device gets it straight away, and sends it on if it syncs
 			try {
-				const sp = JSON.parse(localStorage.getItem('spending-tracker')) || {};
+				const sp = JSON.parse(ToolStore.get('spending-tracker')) || {};
 				{
 					sp.categories = sp.categories || Spending.STARTERS.slice();
 					if (!sp.categories.some(c => c.name.toLowerCase() === name.toLowerCase())) sp.categories.push({ emoji, name });
 					if (!connected()) { sp.queue = (sp.queue || []).filter(o => o.type !== 'categories'); sp.queue.push({ type: 'categories' }); }
-					localStorage.setItem('spending-tracker', JSON.stringify(sp));
+					ToolStore.set('spending-tracker', JSON.stringify(sp));
 				}
 			} catch (err) {}
 			sync();
@@ -559,4 +559,4 @@
 	sync();
 	freshRates();
 	keepSyncing(syncer, () => data.lastSync);
-})();
+});
