@@ -4,6 +4,14 @@ Keeps track of your subscriptions (service, company, category, amount and curren
 
 Live at **[raiwet.ca/subscription-tracker](https://raiwet.ca/subscription-tracker/)**, served by GitHub Pages from `docs/`.
 
+## Before relying on it
+
+- **Monthly and yearly totals are averages:** a week counts as 1/52.18 of a year, and a month as a twelfth. What leaves your account in any one month will differ.
+- **Foreign amounts use the Bank of Canada's rate for the day,** not your card's, and leave out any fee. Type in what you were charged if it matters.
+- **It doesn't know when a company changes its price or its date.** It goes by what's typed in, and it can't cancel anything.
+- **What's only on the device can be lost.** An iPhone's or iPad's browser can erase it after about a week without a visit, unless the tool's on the Home Screen, which keeps a separate copy of its own. Connect a Sheet, or save a backup.
+- **Anyone with the Sheet's address and key, or its connection link, can read and change what's in it.** Treat them like a password.
+
 ## Files
 
 | File | What it is |
